@@ -161,6 +161,13 @@ img[data-ph]:not([src]){background:var(--panel)}
 .setbox p{color:var(--sub);font-size:14px;margin:6px 0}
 .setbox .btns{margin-top:12px}
 .setbox code{font-size:13px;background:var(--panel);padding:1px 5px;border-radius:5px}
+.tt{border-collapse:collapse;min-width:600px;width:100%;margin-top:8px}
+.tt th,.tt td{padding:3px;vertical-align:top;text-align:left;font-weight:500}
+.tt thead th{font-size:14px;color:var(--sub);padding-left:8px}
+.tt .inp{min-height:38px;padding:6px 8px;font-size:14px}
+.tt th .inp{width:96px;margin-top:3px}
+.row.nowp{background:var(--panel);border-radius:10px;padding-inline:8px}
+.ttrow{cursor:default}
 .switch{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px}
 .switch input{width:20px;height:20px}
 .res-date{font-size:13px;color:var(--sub);margin-top:14px}
@@ -304,7 +311,7 @@ function mutatePrefs(fn){
 async function loadPrefs(){
  if(!sb||!uid)return;
  const {data,error}=await sb.from('prefs').select('data').maybeSingle();
- if(!error&&data?.data){prefs=clonePrefs(data.data);store.set(cacheKey()+'.prefs',prefs);renderSheetLists()}
+ if(!error&&data?.data){prefs=clonePrefs(data.data);store.set(cacheKey()+'.prefs',prefs);renderSheetLists();renderDay()}
 }
 function clonePrefs(p){const o=JSON.parse(JSON.stringify(p||{}));for(const k of ['ex','foods','memos','places'])o[k]=o[k]&&typeof o[k]==='object'?o[k]:{};delete o.kind;return o}
 function trim(p){for(const k of ['foods','memos','places']){const e=Object.entries(p[k]);if(e.length>200){e.sort((a,b)=>(+(b[1].n??b[1])||0)-(+(a[1].n??a[1])||0));p[k]=Object.fromEntries(e.slice(0,200))}}return p}
@@ -392,6 +399,7 @@ function renderDay(){
  let h=`<div class="dnav"><button class="icon" data-act="prev" aria-label="이전 날">‹</button><h1>${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</h1><button class="icon" data-act="next" aria-label="다음 날">›</button>${sel!==today?'<button class="ghost" data-act="today">오늘</button>':''}</div>
  <div class="adds">${ORDER.map(t=>`<button class="add k-${KINDS[t].c}" data-act="new" data-type="${t}">${KINDS[t].n}<small>${{todo:'일정·할 일',fit:'최근 종목 바로',food:'자주 먹는 것',spend:'금액·분류'}[t]}</small></button>`).join('')}</div>`;
  if(es.length)h+=`<div class="sum"><span>지출 <b class="num">${won(sp)}</b></span><span>운동 <b>${by('fit').length}종목 · 약 ${by('fit').reduce((a,e)=>a+kcal(e),0).toLocaleString('ko-KR')}kcal</b></span><span>식사 <b>${by('food').length}번</b></span><span>할 일 <b>${td.filter(e=>e.done).length}/${td.length}</b></span></div>`;
+ h+=ttHtml(sel);
  if(!es.length)h+=`<div class="empty">이날은 아직 기록이 없어요. 위 버튼을 누르면 바로 남길 수 있어요.</div>`;
  for(const t of ORDER){const l=by(t);if(!l.length)continue;
   const tot=t==='spend'?`<span class="num">${won(sp)}</span>`:`<span>${l.length}</span>`;
@@ -726,6 +734,9 @@ document.addEventListener('click',ev=>{
  if(a==='nm')return moveMonth(1);
  if(el.id==='toastB'){undo();return}
  if(el.id==='install'){doInstall();return}
+ if(a==='tt'){openTT();return}
+ if(a==='ttclose'){TT=null;closeSheet();return}
+ if(a==='ttadd'||a==='ttdel'||a==='ttsave'){ttAction(a);return}
  if(a&&a.startsWith('set-')){setAction(a,el);return}
  if(!F)return;
  if(a==='close'){closeSheet();return}
@@ -764,7 +775,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{if(ev.target.id==='imp-file'){const f=ev.target.files[0];ev.target.value='';if(f)f.text().then(t=>importText(t));return}if(ev.target.id==='set-loc'){store.set('lifelog.loc',ev.target.checked);return}if(ev.target.id==='f-file'){const fs=[...ev.target.files];ev.target.value='';addPhotos(fs)}if(ev.target.id==='f-amt'){const v=num(ev.target.value);ev.target.value=v?v.toLocaleString('ko-KR'):''}});
 document.addEventListener('keydown',ev=>{
- if(ev.key==='Escape'){if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if(F)closeSheet();return}
+ if(ev.key==='Escape'){if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if(F||TT){TT=null;closeSheet()}return}
  if(ev.key!=='Enter'||ev.isComposing)return;
  const id=ev.target.id;
  if(id==='fq'){ev.preventDefault();const q=ev.target.value.trim();if(q&&!F.items.includes(q))F.items.push(q);ev.target.value='';renderFood()}
@@ -872,6 +883,7 @@ function renderSet(){
   h+=`<h2>계정</h2><p>${esc(userEmail)}로 로그인했어요.</p><div class="btns"><button class="ghost" data-act="set-out">로그아웃</button></div>
   <h2>위치</h2><label class="switch"><input type="checkbox" id="set-loc" ${store.get('lifelog.loc',true)!==false?'checked':''}>기록할 때 지금 위치 붙이기</label>
   <p>처음 기록할 때 위치 권한을 물어보면 허용해 주세요. 앱을 쓰지 않는 동안의 이동은 기록되지 않아요.</p>
+  <h2>학교 시간표</h2><p>평일 하루 화면에 그날 수업이 교시별로 보여요.</p><div class="btns"><button class="ghost" data-act="tt">${prefs.tt?'시간표 고치기':'시간표 만들기'}</button></div>
   <h2>내 몸무게</h2><p>운동 소모 열량을 어림할 때 써요.</p><div class="search"><input class="inp num" id="set-bw" inputmode="decimal" value="${esc(prefs.bw||'')}" placeholder="70" style="max-width:8em"><button class="ghost" data-act="set-bw">저장</button></div>
   <h2>다른 기기 연결</h2><p>이 링크를 폰이나 다른 PC에서 열면 연결 설정이 끝나요. 내 기기끼리만 보내 주세요.</p><div class="btns"><button class="ghost" data-act="set-link">연결 링크 복사</button></div><div id="linkbox"></div>
   <h2>기록 가져오기</h2><p>예전 하루 기록 페이지에서 내보낸 내용을 붙여 넣거나 파일을 골라 주세요. 같은 기록은 한 번만 들어가요.</p>
@@ -941,6 +953,48 @@ async function exportAll(){
   const out={app:'하루 기록',v:2,exported:new Date().toISOString(),days:Object.values(o),prefs};
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='하루기록-백업-'+ds(new Date())+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  }catch(e){toast('백업 파일을 만들지 못했어요.')}
+}
+
+/* ---------- school timetable ---------- */
+const TTD=[['08:50','09:35'],['09:45','10:30'],['10:40','11:25'],['11:35','12:20'],['13:20','14:05'],['14:15','15:00'],['15:10','15:55']];
+const WDN=['월','화','수','목','금'];
+let TT=null;
+const ttOf=()=>prefs.tt&&Array.isArray(prefs.tt.p)?prefs.tt:null;
+const addMin=(t,m)=>{const [h,mm]=String(t||'00:00').split(':').map(Number),x=Math.min(23*60+59,h*60+mm+m);return pad(Math.floor(x/60))+':'+pad(x%60)};
+function ttDay(date){
+ const t=ttOf();if(!t||t.off)return [];
+ const wd=pd(date).getDay();if(wd<1||wd>5)return [];
+ return t.p.map((p,i)=>({n:i+1,s:p[0]||'',e:p[1]||'',v:String(t.c?.[wd+'-'+(i+1)]||'').trim()})).filter(x=>x.v);
+}
+function ttHtml(date){
+ const l=ttDay(date);if(!l.length)return '';
+ const now=date===ds(new Date())?nowT():'';
+ return `<div class="sec" style="--c:var(--sub)"><h2>시간표 <span>${l.length}시간</span><button class="chip" style="min-height:30px;padding:2px 10px;font-size:13px;margin-left:auto" data-act="tt">고치기</button></h2><div class="list">${l.map(x=>`<div class="row ttrow ${now&&x.s&&now>=x.s&&now<x.e?'nowp':''}"><div class="time num">${x.n}교시</div><div class="main"><div class="t">${esc(x.v)}</div><div class="d num">${esc(x.s)}~${esc(x.e)}</div></div></div>`).join('')}</div></div>`;
+}
+function openTT(){
+ F=null;const t=ttOf()||{p:TTD.map(x=>x.slice()),c:{}};
+ TT=JSON.parse(JSON.stringify(t));if(!TT.c||typeof TT.c!=='object')TT.c={};
+ renderTT();$('#sheet').classList.add('open');
+}
+function renderTT(){
+ const rows=TT.p.map((p,i)=>`<tr><th><div class="num">${i+1}교시</div><input class="inp num" type="time" data-tp="${i}-0" value="${esc(p[0])}" aria-label="${i+1}교시 시작"><input class="inp num" type="time" data-tp="${i}-1" value="${esc(p[1])}" aria-label="${i+1}교시 끝"></th>${[1,2,3,4,5].map(w=>`<td><input class="inp" data-tc="${w}-${i+1}" value="${esc(TT.c[w+'-'+(i+1)]||'')}" placeholder="—" aria-label="${WDN[w-1]}요일 ${i+1}교시" autocomplete="off"></td>`).join('')}</tr>`).join('');
+ $('#panel').innerHTML=`<div class="ph"><h3>학교 시간표</h3><button class="x" data-act="ttclose" aria-label="닫기">✕</button></div>
+ <p class="place">칸마다 반과 과목을 적어 주세요. 예: 2-3 과학. 비워 둔 칸은 수업이 없는 시간이에요. 교시 시간도 바꿀 수 있어요.</p>
+ <div style="overflow-x:auto"><table class="tt"><thead><tr><th></th>${WDN.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="btns"><button class="ghost" data-act="ttadd">교시 추가</button>${TT.p.length>1?'<button class="ghost" data-act="ttdel">마지막 교시 빼기</button>':''}</div>
+ <label class="switch"><input type="checkbox" id="tt-off" ${TT.off?'checked':''}>방학 동안 시간표 숨기기</label>
+ <div class="btns"><button class="pri" data-act="ttsave">저장</button></div>`;
+}
+function readTT(){
+ for(const el of document.querySelectorAll('[data-tp]')){const [i,k]=el.dataset.tp.split('-').map(Number);if(TT.p[i])TT.p[i][k]=el.value}
+ for(const el of document.querySelectorAll('[data-tc]')){const v=el.value.trim().slice(0,40);if(v)TT.c[el.dataset.tc]=v;else delete TT.c[el.dataset.tc]}
+ TT.off=!!$('#tt-off')?.checked;
+}
+function ttAction(a){
+ if(!TT)return;readTT();
+ if(a==='ttadd'){const l=TT.p[TT.p.length-1]||['08:50','08:50'];const s=addMin(l[1],10);TT.p.push([s,addMin(s,45)]);renderTT();return}
+ if(a==='ttdel'){const n=TT.p.length;if(n<2)return;TT.p.pop();for(const w of [1,2,3,4,5])delete TT.c[w+'-'+n];renderTT();return}
+ if(a==='ttsave'){const v=JSON.parse(JSON.stringify(TT));mutatePrefs(p=>{p.tt=v;return p});TT=null;closeSheet();renderAll();if(document.body.dataset.view==='set')renderSet();toast('시간표를 저장했어요.');return}
 }
 
 /* ---------- install (PWA) ---------- */
