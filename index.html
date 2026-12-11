@@ -18,7 +18,7 @@
    COLOUR white paper, near-black ink, ink blue, coral, mustard, money green
    TYPE IBM Plex Sans KR throughout, tabular numbers
    LAYOUT phone: date title, four add tiles, the day's lists, bottom tabs; laptop: month calendar left, day page right */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#17181c,#ececef);--sub:light-dark(#62666f,#a0a4ad);--line:light-dark(#e5e6ea,#2b2d33);--panel:light-dark(#f4f5f7,#1b1d21);--todo:light-dark(#3557d4,#8aa2ff);--fit:light-dark(#d9482a,#ff8462);--food:light-dark(#b07800,#f2b632);--spend:light-dark(#12806a,#3fd0a2);--on:light-dark(#ffffff,#121316)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121316);--ink:light-dark(#17181c,#ececef);--sub:light-dark(#62666f,#a0a4ad);--line:light-dark(#e5e6ea,#2b2d33);--panel:light-dark(#f4f5f7,#1b1d21);--todo:light-dark(#3557d4,#8aa2ff);--fit:light-dark(#d9482a,#ff8462);--food:light-dark(#b07800,#f2b632);--spend:light-dark(#12806a,#3fd0a2);--sch:light-dark(#6a4fc9,#b19cff);--on:light-dark(#ffffff,#121316)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -39,7 +39,7 @@ button{cursor:pointer}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-left,0px)) 120px}
 .views{display:block}
 .view{display:none;padding-top:18px}
-body[data-view=day] #v-day,body[data-view=cal] #v-cal,body[data-view=search] #v-search,body[data-view=stats] #v-stats,body[data-view=set] #v-set{display:block}
+body[data-view=day] #v-day,body[data-view=cal] #v-cal,body[data-view=search] #v-search,body[data-view=stats] #v-stats,body[data-view=set] #v-set,body[data-view=sch] #v-sch{display:block}
 h1{font-size:clamp(28px,6vw,40px);line-height:1.1;letter-spacing:-.02em;margin:0;font-weight:700}
 h2{font-size:20px;margin:0 0 10px;font-weight:700}
 .dnav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
@@ -51,7 +51,7 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700}
 .add small{font-weight:500;font-size:13px;opacity:.9}
 .add::after{content:"+";position:absolute;right:10px;top:4px;font-size:30px;font-weight:400;opacity:.85}
 .add:active{transform:scale(.98)}
-.k-todo{background:var(--todo)}.k-fit{background:var(--fit)}.k-food{background:var(--food)}.k-spend{background:var(--spend)}
+.k-sch{background:var(--sch)}.k-todo{background:var(--todo)}.k-fit{background:var(--fit)}.k-food{background:var(--food)}.k-spend{background:var(--spend)}
 .sum{display:flex;flex-wrap:wrap;gap:8px 18px;margin:-6px 0 18px;color:var(--sub);font-size:14px}
 .sum b{color:var(--ink);font-weight:600}
 .sec{margin-bottom:22px}
@@ -74,9 +74,10 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700}
 .place{font-size:13px;color:var(--sub)}
 .place a{color:inherit}
 .empty{color:var(--sub);padding:18px 0;font-size:15px}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:20}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--bg);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));z-index:20}
 .tabs button{border:0;background:none;min-height:50px;font-size:13px;color:var(--sub);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:12px}
 .tabs button svg{width:22px;height:22px}
+.tabs button[hidden]{display:none}
 .tabs button.on{color:var(--ink);font-weight:600}
 .tabs .plus{background:var(--ink);color:var(--bg);font-weight:600;margin:0 6px}
 .cal-h{display:flex;align-items:center;gap:8px;margin-bottom:10px}
@@ -168,6 +169,8 @@ img[data-ph]:not([src]){background:var(--panel)}
 .tt th .inp{width:96px;margin-top:3px}
 .row.nowp{background:var(--panel);border-radius:10px;padding-inline:8px}
 .ttrow{cursor:default}
+.sch3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.chk.sch{border-color:var(--sch)}.chk.sch.on{background:var(--sch)}
 .switch{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px}
 .switch input{width:20px;height:20px}
 .res-date{font-size:13px;color:var(--sub);margin-top:14px}
@@ -208,6 +211,7 @@ img[data-ph]:not([src]){background:var(--panel)}
  <button data-tab="cal" class="t-cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>달력</button>
  <button data-tab="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>검색</button>
  <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>통계</button>
+ <button data-tab="sch" id="tab-sch" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9.5 12 5l9 4.5-9 4.5z"/><path d="M7 11.5V16c0 1.4 2.2 3 5 3s5-1.6 5-3v-4.5M21 9.5V15"/></svg>학교</button>
  <button class="plus" data-act="new" data-type="fit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>기록</button>
 </nav>
 <div class="wrap">
@@ -223,6 +227,7 @@ img[data-ph]:not([src]){background:var(--panel)}
    </section>
    <section class="view" id="v-stats"></section>
    <section class="view" id="v-set"></section>
+   <section class="view" id="v-sch"></section>
   </div>
  </div>
 </div>
@@ -259,7 +264,7 @@ let F=null;             // sheet form state
 let lastDel=null;
 
 const month=()=>sel.slice(0,7);
-const entriesOf=d=>(days[d]?.entries||[]).slice().sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+const entriesOf=d=>(days[d]?.entries||[]).filter(e=>KINDS[e.t]).slice().sort((a,b)=>(a.time||'').localeCompare(b.time||''));
 const note=t=>{$('#note').textContent=t||''};
 
 /* ---------- storage (Supabase) ---------- */
@@ -399,7 +404,7 @@ function renderDay(){
  let h=`<div class="dnav"><button class="icon" data-act="prev" aria-label="이전 날">‹</button><h1>${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</h1><button class="icon" data-act="next" aria-label="다음 날">›</button>${sel!==today?'<button class="ghost" data-act="today">오늘</button>':''}</div>
  <div class="adds">${ORDER.map(t=>`<button class="add k-${KINDS[t].c}" data-act="new" data-type="${t}">${KINDS[t].n}<small>${{todo:'일정·할 일',fit:'최근 종목 바로',food:'자주 먹는 것',spend:'금액·분류'}[t]}</small></button>`).join('')}</div>`;
  if(es.length)h+=`<div class="sum"><span>지출 <b class="num">${won(sp)}</b></span><span>운동 <b>${by('fit').length}종목 · 약 ${by('fit').reduce((a,e)=>a+kcal(e),0).toLocaleString('ko-KR')}kcal</b></span><span>식사 <b>${by('food').length}번</b></span><span>할 일 <b>${td.filter(e=>e.done).length}/${td.length}</b></span></div>`;
- h+=ttHtml(sel);
+ if(schOn())h+=ttHtml(sel);
  if(!es.length)h+=`<div class="empty">이날은 아직 기록이 없어요. 위 버튼을 누르면 바로 남길 수 있어요.</div>`;
  for(const t of ORDER){const l=by(t);if(!l.length)continue;
   const tot=t==='spend'?`<span class="num">${won(sp)}</span>`:`<span>${l.length}</span>`;
@@ -482,7 +487,7 @@ function renderSearch(){
  if(!uid){$('#qres').innerHTML='<div class="empty">로그인하면 검색할 수 있어요.</div>';return}
  if(!allDays){loadAll();return}
  const q=$('#q').value.trim().toLowerCase();
- const res=[];for(const [d,v] of Object.entries(allDays))for(const e of v.entries||[]){if(qType!=='all'&&e.t!==qType)continue;if(q&&!entryText(e).includes(q))continue;res.push({...e,date:d})}
+ const res=[];for(const [d,v] of Object.entries(allDays))for(const e of v.entries||[]){if(!KINDS[e.t])continue;if(qType!=='all'&&e.t!==qType)continue;if(q&&!entryText(e).includes(q))continue;res.push({...e,date:d})}
  res.sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')));
  if(!q&&qType==='all'){$('#qres').innerHTML=`<div class="empty">지금까지 ${Object.keys(allDays).length}일, ${res.length}개 기록이 있어요. 찾을 말을 입력해 보세요.</div>`;return}
  if(!res.length){$('#qres').innerHTML='<div class="empty">맞는 기록이 없어요.</div>';return}
@@ -493,7 +498,7 @@ function renderSearch(){
  $('#qres').innerHTML=h;
 }
 
-function renderAll(){renderDay();renderCal();if(document.body.dataset.view==='stats')renderStats();if(document.body.dataset.view==='search'&&allDays)renderSearch()}
+function renderAll(){applySch();if(document.body.dataset.view==='sch')renderSchool();renderDay();renderCal();if(document.body.dataset.view==='stats')renderStats();if(document.body.dataset.view==='search'&&allDays)renderSearch()}
 
 /* ---------- sheet ---------- */
 function exList(){
@@ -531,6 +536,7 @@ function commonHtml(){
 }
 function renderSheet(){
  if(!F)return;
+ if(F.t==='sch'){renderSchSheet();return}
  const t=F.t;
  let h=`<div class="ph"><h3>${F.isNew?KINDS[t].n+' 기록':KINDS[t].n+' 고치기'}</h3><button class="x" data-act="close" aria-label="닫기">✕</button></div>`;
  if(F.isNew)h+=`<div class="types">${ORDER.map(k=>`<button class="${k===t?'on k-'+KINDS[k].c:''}" data-switch="${k}">${KINDS[k].n}</button>`).join('')}</div>`;
@@ -709,13 +715,13 @@ let tt=null;
 function toast(t,withUndo){$('#toastT').textContent=t;$('#toastB').hidden=!withUndo;$('#toast').classList.add('open');clearTimeout(tt);tt=setTimeout(()=>$('#toast').classList.remove('open'),withUndo?6000:2600)}
 
 /* ---------- navigation ---------- */
-function setView(v){document.body.dataset.view=v;for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('on',b.dataset.tab===v);if(v==='stats')renderStats();if(v==='search')renderSearch();if(v==='set')renderSet();window.scrollTo(0,0)}
+function setView(v){document.body.dataset.view=v;for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('on',b.dataset.tab===v);if(v==='stats')renderStats();if(v==='search')renderSearch();if(v==='set')renderSet();if(v==='sch')renderSchool();window.scrollTo(0,0)}
 function moveDay(n){const d=pd(sel);d.setDate(d.getDate()+n);sel=ds(d);subscribe();renderAll()}
 function moveMonth(n){const d=pd(sel),y=d.getFullYear(),m=d.getMonth()+n,last=new Date(y,m+1,0).getDate();sel=ds(new Date(y,m,Math.min(d.getDate(),last)));subscribe();renderAll();if(document.body.dataset.view==='stats')renderStats()}
 
 document.addEventListener('click',ev=>{
  if(ev.target.closest('a'))return;
- const el=ev.target.closest('button,[data-edit],[data-zoom],.sheet,.lb');if(!el)return;
+ const el=ev.target.closest('button,[data-edit],[data-sedit],[data-zoom],.sheet,.lb');if(!el)return;
  const ds_=el.dataset;
  if(el.id==='sheet'&&ev.target===el){closeSheet();return}
  if(el.id==='lb'){el.classList.remove('open');return}
@@ -735,6 +741,7 @@ document.addEventListener('click',ev=>{
  if(el.id==='toastB'){undo();return}
  if(el.id==='install'){doInstall();return}
  if(a==='tt'){openTT();return}
+ if(schClick(a,ds_,el))return;
  if(a==='ttclose'){TT=null;closeSheet();return}
  if(a==='ttadd'||a==='ttdel'||a==='ttsave'){ttAction(a);return}
  if(a&&a.startsWith('set-')){setAction(a,el);return}
@@ -766,6 +773,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{
  const id=ev.target.id;
  if(id==='q'){renderSearch();return}
+ if(id==='sq'){sq=ev.target.value;renderSchSearch();return}
  if(!F)return;
  if(id==='exq'){F.exq=ev.target.value;renderExChips()}
  if(id==='fq')renderFood();
@@ -773,7 +781,7 @@ document.addEventListener('input',ev=>{
  if(id==='f-amt'){const v=num(ev.target.value);F.amt=v}
  if(id==='f-time')F.timeEdited=true;
 });
-document.addEventListener('change',ev=>{if(ev.target.id==='imp-file'){const f=ev.target.files[0];ev.target.value='';if(f)f.text().then(t=>importText(t));return}if(ev.target.id==='set-loc'){store.set('lifelog.loc',ev.target.checked);return}if(ev.target.id==='f-file'){const fs=[...ev.target.files];ev.target.value='';addPhotos(fs)}if(ev.target.id==='f-amt'){const v=num(ev.target.value);ev.target.value=v?v.toLocaleString('ko-KR'):''}});
+document.addEventListener('change',ev=>{if(ev.target.id==='imp-file'){const f=ev.target.files[0];ev.target.value='';if(f)f.text().then(t=>importText(t));return}if(ev.target.id==='set-loc'){store.set('lifelog.loc',ev.target.checked);return}if(ev.target.id==='set-sch'){const on=ev.target.checked;mutatePrefs(p=>{p.schOff=!on;return p});applySch();toast(on?'학교 탭을 켰어요.':'학교 탭을 숨겼어요.');return}if(ev.target.id==='f-file'){const fs=[...ev.target.files];ev.target.value='';addPhotos(fs)}if(ev.target.id==='f-amt'){const v=num(ev.target.value);ev.target.value=v?v.toLocaleString('ko-KR'):''}});
 document.addEventListener('keydown',ev=>{
  if(ev.key==='Escape'){if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if(F||TT){TT=null;closeSheet()}return}
  if(ev.key!=='Enter'||ev.isComposing)return;
@@ -883,6 +891,7 @@ function renderSet(){
   h+=`<h2>계정</h2><p>${esc(userEmail)}로 로그인했어요.</p><div class="btns"><button class="ghost" data-act="set-out">로그아웃</button></div>
   <h2>위치</h2><label class="switch"><input type="checkbox" id="set-loc" ${store.get('lifelog.loc',true)!==false?'checked':''}>기록할 때 지금 위치 붙이기</label>
   <p>처음 기록할 때 위치 권한을 물어보면 허용해 주세요. 앱을 쓰지 않는 동안의 이동은 기록되지 않아요.</p>
+  <h2>학교 탭</h2><label class="switch"><input type="checkbox" id="set-sch" ${schOn()?'checked':''}>학교 탭 보이기</label><p>끄면 학교 탭과 하루 화면의 시간표가 숨겨져요. 기록은 지워지지 않아요.</p>
   <h2>학교 시간표</h2><p>평일 하루 화면에 그날 수업이 교시별로 보여요.</p><div class="btns"><button class="ghost" data-act="tt">${prefs.tt?'시간표 고치기':'시간표 만들기'}</button></div>
   <h2>내 몸무게</h2><p>운동 소모 열량을 어림할 때 써요.</p><div class="search"><input class="inp num" id="set-bw" inputmode="decimal" value="${esc(prefs.bw||'')}" placeholder="70" style="max-width:8em"><button class="ghost" data-act="set-bw">저장</button></div>
   <h2>다른 기기 연결</h2><p>이 링크를 폰이나 다른 PC에서 열면 연결 설정이 끝나요. 내 기기끼리만 보내 주세요.</p><div class="btns"><button class="ghost" data-act="set-link">연결 링크 복사</button></div><div id="linkbox"></div>
@@ -956,7 +965,7 @@ async function exportAll(){
 }
 
 /* ---------- school timetable ---------- */
-const TTD=[['08:50','09:35'],['09:45','10:30'],['10:40','11:25'],['11:35','12:20'],['13:20','14:05'],['14:15','15:00'],['15:10','15:55']];
+const TTD=[['08:50','09:35'],['09:45','10:30'],['10:40','11:25'],['11:35','12:20'],['13:30','14:15'],['14:25','15:10'],['15:20','16:05']];
 const WDN=['월','화','수','목','금'];
 let TT=null;
 const ttOf=()=>prefs.tt&&Array.isArray(prefs.tt.p)?prefs.tt:null;
@@ -995,6 +1004,128 @@ function ttAction(a){
  if(a==='ttadd'){const l=TT.p[TT.p.length-1]||['08:50','08:50'];const s=addMin(l[1],10);TT.p.push([s,addMin(s,45)]);renderTT();return}
  if(a==='ttdel'){const n=TT.p.length;if(n<2)return;TT.p.pop();for(const w of [1,2,3,4,5])delete TT.c[w+'-'+n];renderTT();return}
  if(a==='ttsave'){const v=JSON.parse(JSON.stringify(TT));mutatePrefs(p=>{p.tt=v;return p});TT=null;closeSheet();renderAll();if(document.body.dataset.view==='set')renderSet();toast('시간표를 저장했어요.');return}
+}
+
+/* ---------- school tab ---------- */
+const SK={att:'출결',note:'특이사항',plan:'일정'};
+const SKS={att:'결석·지각·조퇴',note:'학생·학급 메모',plan:'행사·마감'};
+const ATT=['결석','지각','조퇴','결과'],WHY=['질병','미인정','출석인정','기타'];
+const schOn=()=>!prefs.schOff;
+let sq='';
+function applySch(){
+ const b=$('#tab-sch');if(b)b.hidden=!schOn();
+ if(!schOn()&&document.body.dataset.view==='sch')setView('day');
+}
+const stu=e=>[e.cls,e.who].filter(Boolean).join(' ');
+const schOf=d=>(days[d]?.entries||[]).filter(e=>e.t==='sch').sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')||((a.ts||0)-(b.ts||0)));
+function schRow(e,withDate){
+ const id=esc(e.id),dt=esc(e.date);let t,dd;
+ if(e.k==='att'){t=(stu(e)||'학생')+' · '+(e.st||'');dd=[e.why,e.docs?'서류 받음':'서류 아직',e.note]}
+ else if(e.k==='note'){t=stu(e)||'학급 메모';dd=[e.text]}
+ else{t=e.title||'일정';dd=[e.note]}
+ dd=dd.filter(Boolean).join(' · ');
+ const chk=e.k==='plan'?`<button class="chk sch ${e.done?'on':''}" data-schk="${id}" data-date="${dt}" aria-label="끝냄">${e.done?'✓':''}</button>`:'';
+ const when=[withDate?e.date:'',e.time].filter(Boolean).join(' ');
+ return `<div class="row ${e.done?'done':''}" data-sedit="${id}" data-date="${dt}">${chk}<div class="main"><div class="t"><span class="tag k-sch">${SK[e.k]||'학교'}</span>${esc(t)}</div>${dd?`<div class="d">${esc(dd)}</div>`:''}${when?`<div class="d num">${esc(when)}</div>`:''}</div></div>`;
+}
+function renderSchool(){
+ const el=$('#v-sch');if(!el)return;
+ const d=pd(sel),today=ds(new Date()),es=schOf(sel),m=month();
+ let h=`<div class="dnav"><button class="icon" data-act="prev" aria-label="이전 날">‹</button><h1>학교 · ${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</h1><button class="icon" data-act="next" aria-label="다음 날">›</button>${sel!==today?'<button class="ghost" data-act="today">오늘</button>':''}</div>
+ <div class="adds sch3">${Object.keys(SK).map(k=>`<button class="add k-sch" data-act="schnew" data-k="${k}">${SK[k]}<small>${SKS[k]}</small></button>`).join('')}</div>`;
+ h+=ttHtml(sel);
+ h+=es.length?`<div class="sec" style="--c:var(--sch)"><h2>이날 학교 기록 <span>${es.length}</span></h2><div class="list">${es.map(e=>schRow(e)).join('')}</div></div>`:`<div class="empty">이날은 학교 기록이 없어요.</div>`;
+ const src=allDays||days,up=[];
+ for(const [k,v] of Object.entries(src))if(k>today)for(const e of v.entries||[])if(e.t==='sch'&&e.k==='plan'&&!e.done)up.push(e);
+ up.sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+ if(up.length)h+=`<div class="sec" style="--c:var(--sch)"><h2>다가오는 일정 <span>${up.length}</span></h2><div class="list">${up.slice(0,8).map(e=>schRow(e,true)).join('')}</div></div>`;
+ const at={};
+ for(const [k,v] of Object.entries(days))if(k.startsWith(m))for(const e of v.entries||[])if(e.t==='sch'&&e.k==='att'){const key=stu(e)||'이름 없음',o=at[key]||(at[key]={c:{},nd:0});o.c[e.st]=(o.c[e.st]||0)+1;if(!e.docs)o.nd++}
+ const ak=Object.keys(at).sort((a,b)=>a.localeCompare(b,'ko'));
+ if(ak.length)h+=`<div class="sec" style="--c:var(--sch)"><h2>${+m.slice(5)}월 출결 모아 보기 <span>${ak.length}명</span></h2><table class="stack" style="width:100%"><thead><tr><th>학생</th>${ATT.map(a=>`<th>${a}</th>`).join('')}<th>서류 아직</th></tr></thead><tbody>${ak.map(k=>`<tr><td data-l="학생"><b>${esc(k)}</b></td>${ATT.map(a=>`<td data-l="${a}" class="num">${at[k].c[a]||0}</td>`).join('')}<td data-l="서류 아직" class="num">${at[k].nd}</td></tr>`).join('')}</tbody></table></div>`;
+ h+=`<div class="sec" style="--c:var(--sch)"><h2>학교 기록 찾기</h2><div class="search"><input class="inp" id="sq" type="search" placeholder="학생 이름, 반, 내용으로 찾기" autocomplete="off" value="${esc(sq)}"></div><div id="sqres"></div></div>
+ <div class="btns"><button class="ghost" data-act="schhide">학교 탭 숨기기</button></div>`;
+ el.innerHTML=h;renderSchSearch();
+}
+function renderSchSearch(){
+ const o=$('#sqres');if(!o)return;const q=sq.trim().toLowerCase();
+ if(!q){o.innerHTML='';return}
+ if(!uid){o.innerHTML='<div class="empty">로그인하면 찾을 수 있어요.</div>';return}
+ if(!allDays){o.innerHTML='<div class="empty">학교 기록을 불러오는 중이에요…</div>';loadAll().then(()=>renderSchSearch());return}
+ const res=[];
+ for(const v of Object.values(allDays))for(const e of v.entries||[])if(e.t==='sch'&&[e.cls,e.who,stu(e),e.st,e.why,e.text,e.title,e.note].filter(Boolean).join(' ').toLowerCase().includes(q))res.push(e);
+ res.sort((a,b)=>(b.date+(b.time||'')).localeCompare(a.date+(a.time||'')));
+ o.innerHTML=res.length?`<div class="list">${res.slice(0,100).map(e=>schRow(e,true)).join('')}</div>`:'<div class="empty">맞는 기록이 없어요.</div>';
+}
+function openSch(k,e,date){
+ if(e){F=JSON.parse(JSON.stringify(e));F.isNew=false;F.origDate=date;F.date=date}
+ else F={t:'sch',k,isNew:true,origDate:null,date:sel,time:'',cls:'',who:'',st:'',why:'',docs:false,text:'',title:'',done:false,note:''};
+ renderSchSheet();$('#sheet').classList.add('open');
+}
+function renderSchSheet(){
+ const k=F.k;
+ const cls=topOf(prefs.classes||{},12).map(([x])=>x);
+ const sts=topOf(prefs.students||{},80).filter(([,v])=>!F.cls||v?.cls===F.cls).slice(0,16);
+ let h=`<div class="ph"><h3>${SK[k]} ${F.isNew?'기록':'고치기'}</h3><button class="x" data-act="close" aria-label="닫기">✕</button></div>`;
+ if(F.isNew)h+=`<div class="types sch3">${Object.keys(SK).map(x=>`<button class="${x===k?'on k-sch':''}" data-sk="${x}">${SK[x]}</button>`).join('')}</div>`;
+ if(k!=='plan'){
+  h+=`<label class="fl" for="s-cls">반</label><input class="inp" id="s-cls" value="${esc(F.cls||'')}" placeholder="예: 2-3" style="max-width:10em" autocomplete="off">${cls.length?`<div class="chips">${cls.map(c=>`<button class="chip ${F.cls===c?'on':''}" data-scls="${esc(c)}">${esc(c)}</button>`).join('')}</div>`:''}
+  <label class="fl" for="s-who">학생${k==='note'?' (선택)':''}</label><input class="inp" id="s-who" value="${esc(F.who||'')}" placeholder="이름이나 번호" autocomplete="off">${sts.length?`<div class="chips">${sts.map(([key,v])=>`<button class="chip" data-sstu="${esc(key)}">${esc(F.cls?v?.who||key:key)}</button>`).join('')}</div>`:''}`;
+ }
+ if(k==='att')h+=`<span class="fl">종류</span><div class="seg">${ATT.map(a=>`<button class="chip ${F.st===a?'on':''}" data-sst="${a}">${a}</button>`).join('')}</div>
+  <span class="fl">사유</span><div class="seg">${WHY.map(a=>`<button class="chip ${F.why===a?'on':''}" data-swhy="${a}">${a}</button>`).join('')}</div>
+  <label class="switch"><input type="checkbox" id="s-docs" ${F.docs?'checked':''}>증빙 서류 받음</label>`;
+ if(k==='note')h+=`<label class="fl" for="s-text">내용</label><textarea class="inp" id="s-text" placeholder="상담, 생활, 학습 등">${esc(F.text||'')}</textarea>`;
+ if(k==='plan')h+=`<label class="fl" for="s-title">일정</label><input class="inp" id="s-title" value="${esc(F.title||'')}" placeholder="예: 학부모 상담, 성적 입력 마감" autocomplete="off"><label class="switch"><input type="checkbox" id="s-done" ${F.done?'checked':''}>끝냄</label>`;
+ h+=`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div><label class="fl" for="s-date">날짜</label><input class="inp" type="date" id="s-date" value="${esc(F.date)}"></div><div><label class="fl" for="s-time">시간 (선택)</label><input class="inp" type="time" id="s-time" value="${esc(F.time||'')}"></div></div>`;
+ if(k!=='note')h+=`<label class="fl" for="s-note">메모</label><textarea class="inp" id="s-note">${esc(F.note||'')}</textarea>`;
+ h+=`<div class="btns">${F.isNew?'':'<button class="danger" data-act="schdel">지우기</button>'}<button class="pri" data-act="schsave">저장</button></div>`;
+ $('#panel').innerHTML=h;
+}
+function readSch(){
+ for(const [id,k] of [['#s-cls','cls'],['#s-who','who'],['#s-text','text'],['#s-title','title'],['#s-date','date'],['#s-time','time'],['#s-note','note']]){const x=$(id);if(x)F[k]=x.value}
+ if($('#s-docs'))F.docs=$('#s-docs').checked;
+ if($('#s-done'))F.done=$('#s-done').checked;
+}
+function saveSch(){
+ readSch();const k=F.k;
+ if(k==='att'&&!(F.who||'').trim()){toast('학생 이름을 넣어 주세요.');$('#s-who')?.focus();return}
+ if(k==='att'&&!F.st){toast('결석, 지각 같은 종류를 골라 주세요.');return}
+ if(k==='note'&&!(F.text||'').trim()){toast('내용을 적어 주세요.');$('#s-text')?.focus();return}
+ if(k==='plan'&&!(F.title||'').trim()){toast('일정을 적어 주세요.');$('#s-title')?.focus();return}
+ if(!/^\d{4}-\d\d-\d\d$/.test(F.date||''))F.date=sel;
+ const e={id:F.id||uidGen(),t:'sch',k,date:F.date,time:F.time||'',ts:Date.now(),note:(F.note||'').trim()};
+ if(k!=='plan')Object.assign(e,{cls:(F.cls||'').trim(),who:(F.who||'').trim()});
+ if(k==='att')Object.assign(e,{st:F.st,why:F.why||'',docs:!!F.docs});
+ if(k==='note')e.text=F.text.trim();
+ if(k==='plan')Object.assign(e,{title:F.title.trim(),done:!!F.done});
+ if(F.origDate&&F.origDate!==e.date)change({date:F.origDate,del:e.id});
+ change({date:e.date,put:e});
+ if(e.cls||e.who)mutatePrefs(p=>{
+  p.classes=p.classes&&typeof p.classes==='object'?p.classes:{};p.students=p.students&&typeof p.students==='object'?p.students:{};
+  if(e.cls)p.classes[e.cls]={n:(+p.classes[e.cls]?.n||0)+1};
+  if(e.who){const key=stu(e);p.students[key]={n:(+p.students[key]?.n||0)+1,cls:e.cls,who:e.who}}
+  for(const x of ['classes','students']){const en=Object.entries(p[x]);if(en.length>300){en.sort((a,b)=>(+b[1].n||0)-(+a[1].n||0));p[x]=Object.fromEntries(en.slice(0,300))}}
+  return p;
+ });
+ const wasNew=F.isNew;closeSheet();
+ if(e.date!==sel){sel=e.date;subscribe();renderAll()}
+ toast(wasNew?'저장했어요.':'고쳤어요.');
+}
+function schClick(a,ds_,el){
+ if(a==='schnew'){openSch(ds_.k||'att');return true}
+ if(a==='schhide'){mutatePrefs(p=>{p.schOff=true;return p});applySch();toast('학교 탭을 숨겼어요. 설정에서 다시 켤 수 있어요.');return true}
+ if(ds_.schk){const d=ds_.date,e=(days[d]?.entries||allDays?.[d]?.entries||[]).find(x=>x.id===ds_.schk);if(e)change({date:d,put:{...e,done:!e.done,ts:Date.now()}});return true}
+ if(ds_.sedit&&el.tagName!=='BUTTON'){const d=ds_.date,e=(days[d]?.entries||allDays?.[d]?.entries||[]).find(x=>x.id===ds_.sedit);if(e)openSch(e.k,e,d);return true}
+ if(!F||F.t!=='sch')return false;
+ if(ds_.sk){readSch();F.k=ds_.sk;renderSchSheet();return true}
+ if(ds_.scls!=null){readSch();F.cls=F.cls===ds_.scls?'':ds_.scls;renderSchSheet();return true}
+ if(ds_.sstu!=null){readSch();const v=prefs.students?.[ds_.sstu];if(v){F.cls=v.cls||F.cls;F.who=v.who||''}else F.who=ds_.sstu;renderSchSheet();return true}
+ if(ds_.sst){readSch();F.st=ds_.sst;renderSchSheet();return true}
+ if(ds_.swhy){readSch();F.why=F.why===ds_.swhy?'':ds_.swhy;renderSchSheet();return true}
+ if(a==='schsave'){saveSch();return true}
+ if(a==='schdel'){const d=F.origDate,e=(days[d]?.entries||allDays?.[d]?.entries||[]).find(x=>x.id===F.id);if(e){lastDel={e:JSON.parse(JSON.stringify(e)),d};change({date:d,del:e.id})}closeSheet();toast('지웠어요.',true);return true}
+ return false;
 }
 
 /* ---------- install (PWA) ---------- */
