@@ -431,8 +431,8 @@ const mapUrl=p=>'https://map.kakao.com/link/map/'+encodeURIComponent(p.name||'�
 function rowHtml(e){
  const ex=extra(e);
  if(e.t==='todo')return `<div class="row ${e.done?'done':''}" data-edit="${esc(e.id)}" data-date="${esc(e.date)}"><button class="chk ${e.done?'on':''}" data-chk="${esc(e.id)}" data-date="${esc(e.date)}" aria-label="완료">${e.done?'✓':''}</button><div class="main"><div class="t">${esc(e.title)}</div>${e.time?`<div class="d">${esc(e.time)}</div>`:''}${ex}</div></div>`;
- if(e.t==='fit')return `<div class="row" data-edit="${esc(e.id)}" data-date="${esc(e.date)}"><div class="time num">${esc(e.time||'')}</div><div class="main"><div class="t">${esc(e.name)}</div><div class="d">${esc(setsText(e))}</div>${ex}</div><div class="r d num">약 ${kcal(e)}kcal</div></div>`;
- if(e.t==='food')return `<div class="row" data-edit="${esc(e.id)}" data-date="${esc(e.date)}"><div class="time num">${esc(e.time||'')}</div><div class="main"><div class="t">${esc(e.meal||'식사')}</div><div class="d">${esc((e.items||[]).join(', ')||'메뉴 없음')}${e.kcal?' · '+esc(e.kcal)+'kcal':''}</div>${ex}</div></div>`;
+ if(e.t==='fit')return `<div class="row" data-edit="${esc(e.id)}" data-date="${esc(e.date)}"><div class="time num">${esc(e.time||'')}</div><div class="main"><div class="t">${esc(e.name)}</div><div class="d">${esc(setsText(e))}</div>${ex}</div></div>`;
+ if(e.t==='food')return `<div class="row" data-edit="${esc(e.id)}" data-date="${esc(e.date)}"><div class="time num">${esc(e.time||'')}</div><div class="main"><div class="t">${esc(e.meal||'식사')}</div><div class="d">${esc((e.items||[]).join(', ')||'메뉴 없음')}</div>${ex}</div></div>`;
  return `<div class="row" data-edit="${esc(e.id)}" data-date="${esc(e.date)}"><div class="time num">${esc(e.time||'')}</div><div class="main"><div class="t">${esc(e.memo||e.cat||'지출')}</div><div class="d">${esc(e.cat||'')}</div>${ex}</div><div class="r num">${esc(won(e.amt))}</div></div>`;
 }
 function renderDay(){
@@ -441,7 +441,7 @@ function renderDay(){
  const sp=by('spend').reduce((a,e)=>a+(+e.amt||0),0),td=by('todo');
  let h=`<div class="dnav"><button class="icon" data-act="prev" aria-label="이전 날">‹</button><h1>${d.getMonth()+1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일</h1><button class="icon" data-act="next" aria-label="다음 날">›</button>${sel!==today?'<button class="ghost" data-act="today">오늘</button>':''}</div>
  <div class="adds">${ORDER.map(t=>`<button class="add k-${KINDS[t].c}" data-act="new" data-type="${t}">${KINDS[t].n}<small>${{todo:'일정·할 일',fit:'최근 종목 바로',food:'자주 먹는 것',spend:'금액·분류'}[t]}</small></button>`).join('')}</div>`;
- if(es.length)h+=`<div class="sum"><span>지출 <b class="num">${won(sp)}</b></span><span>운동 <b>${by('fit').length}종목 · 약 ${by('fit').reduce((a,e)=>a+kcal(e),0).toLocaleString('ko-KR')}kcal</b></span><span>식사 <b>${by('food').length}번</b></span><span>할 일 <b>${td.filter(e=>e.done).length}/${td.length}</b></span></div>`;
+ if(es.length)h+=`<div class="sum"><span>지출 <b class="num">${won(sp)}</b></span><span>운동 <b>${by('fit').length}종목</b></span><span>식사 <b>${by('food').length}번</b></span><span>할 일 <b>${td.filter(e=>e.done).length}/${td.length}</b></span></div>`;
  if(schOn())h+=ttHtml(sel);
  if(!es.length)h+=`<div class="empty">이날은 아직 기록이 없어요. 위 버튼을 누르면 바로 남길 수 있어요.</div>`;
  for(const t of ORDER){const l=by(t);if(!l.length)continue;
@@ -487,7 +487,6 @@ function renderStats(){
  <div class="figs">
  <div class="fig1"><div class="l">지출</div><div class="v num">${won(A.spTot)}</div><div class="c">${P?delta(A.spTot,P.spTot,won):''}</div></div>
  <div class="fig1"><div class="l">운동한 날</div><div class="v">${A.fitDays}일</div><div class="c">${P?delta(A.fitDays,P.fitDays,x=>x+'일'):''}</div></div>
- <div class="fig1"><div class="l">운동 소모 열량</div><div class="v num">약 ${A.kc.toLocaleString('ko-KR')}kcal</div><div class="c">${prefs.bw?'몸무게 '+esc(prefs.bw)+'kg 기준':'몸무게를 넣으면 더 정확해요'}</div></div>
  <div class="fig1"><div class="l">식사 기록</div><div class="v">${A.food.length}번</div><div class="c">${P?delta(A.food.length,P.food.length,x=>x+'번'):''}</div></div>
  <div class="fig1"><div class="l">할 일 완료</div><div class="v">${A.td.filter(e=>e.done).length}/${A.td.length}</div><div class="c">${A.td.length?Math.round(A.td.filter(e=>e.done).length/A.td.length*100)+'% 완료':''}</div></div>
  </div>`;
@@ -500,7 +499,7 @@ function renderStats(){
  // exercises
  const ex={};for(const e of A.fit){const k=e.name||'운동';const o=ex[k]||(ex[k]={n:0,kind:e.kind,best:0,vol:0,reps:0,min:0,km:0,kc:0});o.n++;o.vol+=vol(e);o.kc+=kcal(e);for(const s of e.sets||[]){o.best=Math.max(o.best,+s.w||0);o.reps+=+s.r||0}o.min+=+e.min||0;o.km+=+e.km||0}
  const el=Object.entries(ex).sort((a,b)=>b[1].n-a[1].n);
- h+=`<div class="sec"><h2 style="--c:var(--fit)">운동 종목</h2>${el.length?`<table class="stack"><thead><tr><th>종목</th><th class="r">횟수</th><th class="r">기록</th></tr></thead><tbody>${el.map(([k,o])=>`<tr><td data-l="종목"><b>${esc(k)}</b></td><td class="r num" data-l="횟수">${o.n}번</td><td class="r num" data-l="기록">${o.kind==='c'?`${o.min}분${o.km?' · '+r1(o.km)+'km':''}`:o.kind==='b'?`총 ${o.reps}회`:`최고 ${o.best}kg`} · 약 ${o.kc.toLocaleString('ko-KR')}kcal</td></tr>`).join('')}</tbody></table>`:'<div class="empty">이달 운동 기록이 없어요.</div>'}</div>`;
+ h+=`<div class="sec"><h2 style="--c:var(--fit)">운동 종목</h2>${el.length?`<table class="stack"><thead><tr><th>종목</th><th class="r">횟수</th><th class="r">기록</th></tr></thead><tbody>${el.map(([k,o])=>`<tr><td data-l="종목"><b>${esc(k)}</b></td><td class="r num" data-l="횟수">${o.n}번</td><td class="r num" data-l="기록">${o.kind==='c'?`${o.min}분${o.km?' · '+r1(o.km)+'km':''}`:o.kind==='b'?`총 ${o.reps}회`:`최고 ${o.best}kg`}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">이달 운동 기록이 없어요.</div>'}</div>`;
  const fc={};for(const e of A.food)for(const it of e.items||[])fc[it]=(fc[it]||0)+1;
  const fl=Object.entries(fc).sort((a,b)=>b[1]-a[1]).slice(0,12);
  h+=`<div class="sec"><h2 style="--c:var(--food)">자주 먹은 음식</h2>${fl.length?`<div class="chips">${fl.map(([k,v])=>`<span class="chip">${esc(k)}<small>${v}번</small></span>`).join('')}</div>`:'<div class="empty">이달 음식 기록이 없어요.</div>'}</div></div>`;
@@ -584,15 +583,13 @@ function renderSheet(){
  }
  if(t==='fit'){
   h+=`<div style="display:flex;align-items:center;gap:8px"><b style="font-size:22px;flex:1">${esc(F.name)}</b>${F.isNew?'<button class="ghost" data-act="rename">종목 바꾸기</button>':''}</div>
-  <div class="seg" style="margin-top:10px">${[['w','무게'],['b','맨몸'],['c','유산소·시간']].map(([k,n])=>`<button class="chip ${F.kind===k?'on':''}" data-kind="${k}">${n}</button>`).join('')}</div><div id="sets">${setsHtml()}</div>
-  <label class="fl" for="f-bw">내 몸무게 (소모 열량 계산용)</label><div style="display:flex;align-items:center;gap:8px"><input class="inp num" id="f-bw" inputmode="decimal" value="${esc(prefs.bw||'')}" placeholder="70" style="max-width:7em"><span>kg</span><span class="place">${prefs.bw?'한 번 넣으면 계속 써요':'비워 두면 70kg으로 계산해요'}</span></div>`;
+  <div class="seg" style="margin-top:10px">${[['w','무게'],['b','맨몸'],['c','유산소·시간']].map(([k,n])=>`<button class="chip ${F.kind===k?'on':''}" data-kind="${k}">${n}</button>`).join('')}</div><div id="sets">${setsHtml()}</div>`;
  }
  if(t==='food'){
   const fl=topOf(prefs.foods,40).map(([k])=>k);
   h+=`<div class="seg">${MEALS.map(m=>`<button class="chip ${F.meal===m?'on':''}" data-meal="${m}">${m}</button>`).join('')}</div>
   <label class="fl" for="fq">먹은 것</label><div id="fitems" class="chips"></div><div class="search"><input class="inp" id="fq" placeholder="음식 이름 입력 후 Enter" autocomplete="off"><button class="ghost" data-act="additem">추가</button></div>
-  <div class="chips" id="fchips"></div>
-  <label class="fl" for="f-kcal">칼로리 (선택)</label><input class="inp" id="f-kcal" inputmode="numeric" value="${esc(F.kcal||'')}" placeholder="kcal" style="max-width:10em">`;
+  <div class="chips" id="fchips"></div>`;
  }
  if(t==='spend'){
   h+=`<label class="fl" for="f-amt">금액</label><div style="display:flex;align-items:center;gap:8px"><input class="inp big num" id="f-amt" inputmode="numeric" value="${F.amt?esc(num(F.amt).toLocaleString('ko-KR')):''}" placeholder="0"><b style="font-size:20px">원</b></div>
@@ -940,7 +937,6 @@ function renderSet(){
   <h2>학교 탭</h2><label class="switch"><input type="checkbox" id="set-sch" ${schOn()?'checked':''}>학교 탭 보이기</label><p>끄면 학교 탭과 하루 화면의 시간표가 숨겨져요. 기록은 지워지지 않아요.</p>
   <h2>바탕화면 달력</h2><p>이 주소를 바탕화면 프로그램(Lively Wallpaper)에 넣으면 달력이 바탕화면에 늘 떠 있어요. 연결 설정이 들어 있는 주소라 내 PC에만 넣어 주세요. 색과 배경은 달력 위의 꾸미기에서 바꿔요.</p><div class="btns"><button class="ghost" data-act="wcopy">바탕화면 주소 복사</button><a class="ghost" href="?wall=1" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">이 창에서 미리 보기</a></div><div id="wallbox"></div>
   <h2>학교 시간표</h2><p>평일 하루 화면에 그날 수업이 교시별로 보여요.</p><div class="btns"><button class="ghost" data-act="tt">${prefs.tt?'시간표 고치기':'시간표 만들기'}</button></div>
-  <h2>내 몸무게</h2><p>운동 소모 열량을 어림할 때 써요.</p><div class="search"><input class="inp num" id="set-bw" inputmode="decimal" value="${esc(prefs.bw||'')}" placeholder="70" style="max-width:8em"><button class="ghost" data-act="set-bw">저장</button></div>
   <h2>다른 기기 연결</h2><p>이 링크를 폰이나 다른 PC에서 열면 연결 설정이 끝나요. 내 기기끼리만 보내 주세요.</p><div class="btns"><button class="ghost" data-act="set-link">연결 링크 복사</button></div><div id="linkbox"></div>
   <h2>기록 가져오기</h2><p>예전 하루 기록 페이지에서 내보낸 내용을 붙여 넣거나 파일을 골라 주세요. 같은 기록은 한 번만 들어가요.</p>
   <textarea class="inp" id="imp-text" placeholder="내보낸 내용을 여기에 붙여 넣기" autocomplete="off" spellcheck="false"></textarea>
