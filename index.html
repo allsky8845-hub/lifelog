@@ -196,13 +196,51 @@ img[data-ph]:not([src]){background:var(--panel)}
  .stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0}.stack td::before{content:attr(data-l);color:var(--sub)}
 }
 @media(prefers-reduced-motion:no-preference){.panel{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
+/* wallpaper calendar */
+#v-wall{display:none}
+.wallmode,.wallmode body{background:#000;overflow:hidden}
+.wallmode .top,.wallmode .tabs,.wallmode .wrap,.wallmode #note{display:none!important}
+.wallmode #v-wall{display:grid;position:fixed;inset:0;grid-template-rows:auto auto minmax(0,1fr);gap:6px;color:var(--wink);font-size:var(--wfs);z-index:1;color-scheme:dark}
+.wbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
+.wtop{display:flex;align-items:center;gap:8px;text-shadow:0 1px 3px #0009}
+.wtop .sp{flex:1}
+.wtoday{font-size:calc(var(--wfs) * 1.5);font-weight:700}
+.wmon{font-weight:700;font-size:calc(var(--wfs) * 1.15);min-width:7.5em;text-align:center}
+.wbtn{border:1px solid color-mix(in srgb,var(--wink) 35%,transparent);background:color-mix(in srgb,#000 25%,transparent);color:var(--wink);border-radius:9px;min-height:34px;padding:4px 12px;font-size:calc(var(--wfs) * .95)}
+.wbtn:hover{background:color-mix(in srgb,#000 45%,transparent)}
+.wgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wwd div{text-align:center;font-weight:700;text-shadow:0 1px 3px #0009;padding:2px 0}
+.sun{color:#ff8a8a}.sat{color:#8ab8ff}
+.wdays{min-height:0}
+.wcell{border:1px solid color-mix(in srgb,var(--wink) 18%,transparent);border-radius:8px;padding:4px 6px;text-align:left;display:flex;flex-direction:column;gap:2px;color:var(--wink);overflow:hidden;min-height:0;font-size:var(--wfs);text-shadow:0 1px 2px #0008;cursor:pointer}
+.wcell:hover{border-color:color-mix(in srgb,var(--wink) 60%,transparent)}
+.wcell.out{visibility:hidden}
+.wcell.today{outline:2px solid var(--wink);outline-offset:-2px}
+.wn{font-weight:700}
+.wcell ol{margin:0;padding-left:1.4em;line-height:1.35}
+.wcell li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcell li.done{text-decoration:line-through;opacity:.6}
+.wpop{position:fixed;right:24px;top:70px;width:min(420px,calc(100% - 48px));max-height:calc(100% - 140px);overflow:auto;background:var(--bg);color:var(--ink);border-radius:16px;padding:14px 16px;box-shadow:0 10px 40px #0008;z-index:30;color-scheme:light dark;text-shadow:none;font-size:15px}
+.wsw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wsw button{width:32px;height:32px;border-radius:50%;border:2px solid transparent}
+.wsw button.on{border-color:var(--ink)}
+.wsw .none{width:auto;border-radius:999px;padding:0 10px;background:var(--panel);border-color:var(--line)}
+.wpick{display:inline-flex;align-items:center;gap:4px;font-size:14px;cursor:pointer}
+.wpick input{width:32px;height:32px;border:0;padding:0;background:none}
+.wrow{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:15px}
+.wrow span{width:6em;flex:none}
+.wrow input[type=range]{flex:1}
+.wrow input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;padding:2px;background:none}
+.wrow b{width:3.5em;text-align:right;font-weight:600}
 </style>
 </head>
 <body data-view="day">
+<section id="v-wall" aria-label="바탕화면 달력"></section>
 <header class="top">
  <div class="brand"><i aria-hidden="true"><b class="k-todo"></b><b class="k-fit"></b><b class="k-food"></b><b class="k-spend"></b></i>하루 기록</div>
  <span class="sp"></span>
  <button class="ghost" id="install" hidden>앱으로 설치</button>
+ <button class="ghost" id="towall" data-act="wback" hidden>바탕화면 달력</button>
  <button class="ghost" data-tab="set">설정</button>
 </header>
 <div class="note" id="note"></div>
@@ -498,7 +536,7 @@ function renderSearch(){
  $('#qres').innerHTML=h;
 }
 
-function renderAll(){applySch();if(document.body.dataset.view==='sch')renderSchool();renderDay();renderCal();if(document.body.dataset.view==='stats')renderStats();if(document.body.dataset.view==='search'&&allDays)renderSearch()}
+function renderAll(){applySch();applyWall();if(document.body.dataset.view==='sch')renderSchool();renderDay();renderCal();if(document.body.dataset.view==='stats')renderStats();if(document.body.dataset.view==='search'&&allDays)renderSearch()}
 
 /* ---------- sheet ---------- */
 function exList(){
@@ -687,11 +725,11 @@ function gps(buf){
  }catch(e){}
  return null;
 }
-async function shrink(file){
+async function shrink(file,max=1600){
  const url=URL.createObjectURL(file);
  try{
   const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-  const s=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
+  const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');
   c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return b||file;
@@ -742,6 +780,7 @@ document.addEventListener('click',ev=>{
  if(el.id==='install'){doInstall();return}
  if(a==='tt'){openTT();return}
  if(schClick(a,ds_,el))return;
+ if(wallClick(a,ds_))return;
  if(a==='ttclose'){TT=null;closeSheet();return}
  if(a==='ttadd'||a==='ttdel'||a==='ttsave'){ttAction(a);return}
  if(a&&a.startsWith('set-')){setAction(a,el);return}
@@ -783,7 +822,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',ev=>{if(ev.target.id==='imp-file'){const f=ev.target.files[0];ev.target.value='';if(f)f.text().then(t=>importText(t));return}if(ev.target.id==='set-loc'){store.set('lifelog.loc',ev.target.checked);return}if(ev.target.id==='set-sch'){const on=ev.target.checked;mutatePrefs(p=>{p.schOff=!on;return p});applySch();toast(on?'학교 탭을 켰어요.':'학교 탭을 숨겼어요.');return}if(ev.target.id==='f-file'){const fs=[...ev.target.files];ev.target.value='';addPhotos(fs)}if(ev.target.id==='f-amt'){const v=num(ev.target.value);ev.target.value=v?v.toLocaleString('ko-KR'):''}});
 document.addEventListener('keydown',ev=>{
- if(ev.key==='Escape'){if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if(F||TT){TT=null;closeSheet()}return}
+ if(ev.key==='Escape'){if(!F&&!TT&&(wallOpen||wallSet)){wallOpen=null;wallSet=false;renderWall();return}if($('#lb').classList.contains('open'))$('#lb').classList.remove('open');else if(F||TT){TT=null;closeSheet()}return}
  if(ev.key!=='Enter'||ev.isComposing)return;
  const id=ev.target.id;
  if(id==='fq'){ev.preventDefault();const q=ev.target.value.trim();if(q&&!F.items.includes(q))F.items.push(q);ev.target.value='';renderFood()}
@@ -892,6 +931,7 @@ function renderSet(){
   <h2>위치</h2><label class="switch"><input type="checkbox" id="set-loc" ${store.get('lifelog.loc',true)!==false?'checked':''}>기록할 때 지금 위치 붙이기</label>
   <p>처음 기록할 때 위치 권한을 물어보면 허용해 주세요. 앱을 쓰지 않는 동안의 이동은 기록되지 않아요.</p>
   <h2>학교 탭</h2><label class="switch"><input type="checkbox" id="set-sch" ${schOn()?'checked':''}>학교 탭 보이기</label><p>끄면 학교 탭과 하루 화면의 시간표가 숨겨져요. 기록은 지워지지 않아요.</p>
+  <h2>바탕화면 달력</h2><p>이 주소를 바탕화면 프로그램(Lively Wallpaper)에 넣으면 달력이 바탕화면에 늘 떠 있어요. 연결 설정이 들어 있는 주소라 내 PC에만 넣어 주세요. 색과 배경은 달력 위의 꾸미기에서 바꿔요.</p><div class="btns"><button class="ghost" data-act="wcopy">바탕화면 주소 복사</button><a class="ghost" href="?wall=1" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">이 창에서 미리 보기</a></div><div id="wallbox"></div>
   <h2>학교 시간표</h2><p>평일 하루 화면에 그날 수업이 교시별로 보여요.</p><div class="btns"><button class="ghost" data-act="tt">${prefs.tt?'시간표 고치기':'시간표 만들기'}</button></div>
   <h2>내 몸무게</h2><p>운동 소모 열량을 어림할 때 써요.</p><div class="search"><input class="inp num" id="set-bw" inputmode="decimal" value="${esc(prefs.bw||'')}" placeholder="70" style="max-width:8em"><button class="ghost" data-act="set-bw">저장</button></div>
   <h2>다른 기기 연결</h2><p>이 링크를 폰이나 다른 PC에서 열면 연결 설정이 끝나요. 내 기기끼리만 보내 주세요.</p><div class="btns"><button class="ghost" data-act="set-link">연결 링크 복사</button></div><div id="linkbox"></div>
@@ -1127,6 +1167,110 @@ function schClick(a,ds_,el){
  if(a==='schdel'){const d=F.origDate,e=(days[d]?.entries||allDays?.[d]?.entries||[]).find(x=>x.id===F.id);if(e){lastDel={e:JSON.parse(JSON.stringify(e)),d};change({date:d,del:e.id})}closeSheet();toast('지웠어요.',true);return true}
  return false;
 }
+
+/* ---------- desktop wallpaper calendar (?wall) ---------- */
+const WALL=new URLSearchParams(location.search).has('wall');
+let wallApp=false,wallOpen=null,wallSet=false,wallToday=ds(new Date());
+const WCOL=[['노랑','#f2c94c'],['주황','#f2994a'],['빨강','#eb5757'],['분홍','#f06fa5'],['보라','#9b6bff'],['파랑','#4a8cff'],['청록','#2bb3a3'],['초록','#6fcf97'],['갈색','#a0704a'],['회색','#8a8f98']];
+const WDEF={bg:'#1f2d3d',cell:'#0b1220',ink:'#ffffff',op:45,fs:14,padL:0,padB:48,mon:false,img:'',show:{todo:true,sch:true,fit:false,food:false,spend:false}};
+const wcfg=()=>{const w=prefs.wall||{};return {...WDEF,...w,show:{...WDEF.show,...(w.show||{})}}};
+const okHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
+const wmix=(c,p)=>`color-mix(in srgb,${okHex(c)?c:'#000000'} ${Math.max(0,Math.min(100,p))}%,transparent)`;
+function applyWall(){
+ const on=WALL&&!!uid&&!wallApp;
+ document.documentElement.classList.toggle('wallmode',on);
+ const b=$('#towall');if(b)b.hidden=!(WALL&&uid&&wallApp);
+ if(on)renderWall();
+}
+function wallItems(es,c){
+ const out=[];
+ for(const e of es){
+  if(e.t==='todo'&&c.show.todo)out.push({e,txt:(e.time?e.time+' ':'')+(e.title||'할 일'),done:e.done});
+  else if(e.t==='sch'&&e.k==='plan'&&c.show.sch&&schOn())out.push({e,txt:(e.time?e.time+' ':'')+(e.title||'학교 일정'),done:e.done,sch:1});
+  else if(e.t==='fit'&&c.show.fit)out.push({e,txt:'운동 '+(e.name||'')});
+  else if(e.t==='food'&&c.show.food)out.push({e,txt:(e.meal||'식사')+' '+(e.items||[]).join(', ')});
+ }
+ out.sort((a,b)=>(a.e.time||'99').localeCompare(b.e.time||'99')||(a.e.ts||0)-(b.e.ts||0));
+ if(c.show.spend){const s=es.filter(e=>e.t==='spend').reduce((a,e)=>a+(+e.amt||0),0);if(s)out.push({txt:'지출 '+won(s),spend:1})}
+ return out;
+}
+function renderWall(){
+ const el=$('#v-wall');if(!el||!document.documentElement.classList.contains('wallmode'))return;
+ const c=wcfg(),d=pd(sel),y=d.getFullYear(),m=d.getMonth(),n=new Date(y,m+1,0).getDate(),today=ds(new Date()),td=new Date();
+ const off=(new Date(y,m,1).getDay()-(c.mon?1:0)+7)%7,weeks=Math.ceil((off+n)/7);
+ const wds=c.mon?[...WD.slice(1),WD[0]]:WD;
+ el.style.cssText=`--wink:${okHex(c.ink)?c.ink:'#fff'};--wfs:${+c.fs||14}px;padding:16px max(16px,${+c.padL||0}px) ${Math.max(16,+c.padB||0)}px max(16px,${+c.padL||0}px);background-color:${okHex(c.bg)?c.bg:'#1f2d3d'}`;
+ const bgImg=c.img&&isPath(c.img)?`<img class="wbg" data-ph="${esc(c.img)}" ${purl[c.img]?`src="${esc(purl[c.img])}"`:''} alt="">`:'';
+ let h=bgImg+`<div class="wtop"><div class="wtoday">오늘은 ${td.getFullYear()}년 ${td.getMonth()+1}월 ${td.getDate()}일 ${WD[td.getDay()]}요일</div><span class="sp"></span>
+ <button class="wbtn" data-act="pm" aria-label="이전 달">‹</button><div class="wmon">${y}년 ${m+1}월</div><button class="wbtn" data-act="nm" aria-label="다음 달">›</button>
+ <button class="wbtn" data-act="today">오늘</button><button class="wbtn" data-act="wset">꾸미기</button><button class="wbtn" data-act="wapp">앱 화면</button></div>
+ <div class="wgrid wwd">${wds.map((w,i)=>`<div class="${w==='일'?'sun':w==='토'?'sat':''}">${w}</div>`).join('')}</div>
+ <div class="wgrid wdays" style="grid-template-rows:repeat(${weeks},minmax(0,1fr))">`;
+ for(let i=0;i<off;i++)h+='<div class="wcell out"></div>';
+ for(let i=1;i<=n;i++){
+  const k=y+'-'+pad(m+1)+'-'+pad(i),wd=new Date(y,m,i).getDay(),col=(prefs.dayc||{})[k],items=wallItems(days[k]?.entries||[],c);
+  const bg=col&&okHex(col)?wmix(col,Math.min(100,+c.op+25)):wmix(c.cell,c.op);
+  h+=`<button class="wcell ${k===today?'today':''}" data-act="wday" data-d="${k}" style="background:${bg}" aria-label="${m+1}월 ${i}일"><span class="wn ${wd===0?'sun':wd===6?'sat':''}">${i}</span><ol>${items.map(it=>`<li class="${it.done?'done':''}">${esc(it.txt)}</li>`).join('')}</ol></button>`;
+ }
+ const tail=(7-(off+n)%7)%7;for(let i=0;i<tail;i++)h+='<div class="wcell out"></div>';
+ h+='</div>';
+ if(wallOpen)h+=wallDayHtml(wallOpen,c);
+ if(wallSet)h+=wallSetHtml(c);
+ el.innerHTML=h;
+}
+function wallDayHtml(k,c){
+ const dt=pd(k),es=days[k]?.entries||[],col=(prefs.dayc||{})[k]||'';
+ const list=es.filter(e=>KINDS[e.t]||(e.t==='sch'&&e.k==='plan'&&schOn())).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
+ return `<div class="wpop" role="dialog" aria-label="${dt.getMonth()+1}월 ${dt.getDate()}일"><div class="cal-h"><h2>${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</h2><button class="icon" data-act="wclose" aria-label="닫기">✕</button></div>
+ <div>${list.length?list.map(e=>e.t==='sch'?schRow(e,false):rowHtml(e)).join(''):'<p class="d" style="color:var(--sub)">아직 적은 게 없어요.</p>'}</div>
+ <div class="btns"><button class="ghost" data-act="wnew" data-type="todo">할 일 적기</button>${schOn()?'<button class="ghost" data-act="wnewsch">학교 일정 적기</button>':''}<button class="ghost" data-act="wopen">이날 전체 보기</button></div>
+ <span class="fl">이날 색</span><div class="wsw">${WCOL.map(([nm,v])=>`<button class="${col===v?'on':''}" data-act="wcol" data-c="${v}" style="background:${v}" aria-label="${nm}"></button>`).join('')}<button class="none ${col?'':'on'}" data-act="wcol" data-c="" aria-label="색 없음">없음</button><label class="wpick" aria-label="다른 색 고르기"><input type="color" id="w-daycol" value="${okHex(col)?col:'#f2c94c'}">직접</label></div></div>`;
+}
+function wallSetHtml(c){
+ const sh=[['todo','할 일'],['sch','학교 일정'],['fit','운동'],['food','음식'],['spend','지출 합계']];
+ const clr=(id,lab,v)=>`<label class="wrow" for="${id}"><span>${lab}</span><input type="color" id="${id}" value="${okHex(v)?v:'#000000'}"></label>`;
+ const rng=(id,lab,v,a,b,u)=>`<label class="wrow" for="${id}"><span>${lab}</span><input type="range" id="${id}" min="${a}" max="${b}" value="${+v}"><b class="num" id="${id}-v">${+v}${u}</b></label>`;
+ return `<div class="wpop wsetp" role="dialog" aria-label="바탕화면 달력 꾸미기"><div class="cal-h"><h2>꾸미기</h2><button class="icon" data-act="wsetclose" aria-label="닫기">✕</button></div>
+ ${clr('w-bg','배경색',c.bg)}${clr('w-cell','칸 색',c.cell)}${clr('w-ink','글자색',c.ink)}
+ ${rng('w-op','칸 진하기',c.op,0,100,'%')}${rng('w-fs','글자 크기',c.fs,10,24,'px')}${rng('w-padL','왼쪽 여백',c.padL,0,400,'px')}${rng('w-padB','아래 여백',c.padB,0,200,'px')}
+ <label class="switch"><input type="checkbox" id="w-mon" ${c.mon?'checked':''}>월요일부터 시작</label>
+ <span class="fl">달력에 보일 것</span>${sh.map(([k,l])=>`<label class="switch"><input type="checkbox" data-wshow="${k}" ${c.show[k]?'checked':''}>${l}</label>`).join('')}
+ <span class="fl">배경 사진</span><div class="btns" style="margin-top:0"><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">사진 고르기<input type="file" id="w-img" accept="image/*" hidden></label>${c.img?'<button class="ghost" data-act="wnoimg">사진 빼기</button>':''}</div>
+ <div class="btns"><button class="ghost" data-act="wreset">처음 색으로</button></div></div>`;
+}
+function wallPut(fn){mutatePrefs(p=>{p.wall={...WDEF,...(p.wall||{})};p.wall.show={...WDEF.show,...(p.wall.show||{})};fn(p.wall);return p});renderWall()}
+function setDayColor(k,v){mutatePrefs(p=>{p.dayc={...(p.dayc||{})};if(v)p.dayc[k]=v;else delete p.dayc[k];return p});renderWall()}
+function wallClick(a,ds_){
+ if(!a||!a.startsWith('w'))return false;
+ if(a==='wday'){wallOpen=ds_.d;wallSet=false;renderWall();return true}
+ if(a==='wclose'){wallOpen=null;renderWall();return true}
+ if(a==='wset'){wallSet=!wallSet;wallOpen=null;renderWall();return true}
+ if(a==='wsetclose'){wallSet=false;renderWall();return true}
+ if(a==='wcol'){setDayColor(wallOpen,ds_.c||'');return true}
+ if(a==='wnew'){sel=wallOpen||sel;openNew(ds_.type||'todo');return true}
+ if(a==='wnewsch'){sel=wallOpen||sel;openSch('plan');return true}
+ if(a==='wopen'){sel=wallOpen||sel;wallOpen=null;wallApp=true;applyWall();setView('day');renderAll();return true}
+ if(a==='wapp'){wallApp=true;wallOpen=null;wallSet=false;applyWall();renderAll();return true}
+ if(a==='wback'){wallApp=false;applyWall();return true}
+ if(a==='wcopy'){copyText(here()+'?wall=1#cfg='+devLink().split('#cfg=')[1],'#wallbox');return true}
+ if(a==='wnoimg'){wallPut(w=>{w.img=''});return true}
+ if(a==='wreset'){mutatePrefs(p=>{p.wall={...WDEF,show:{...WDEF.show},img:(p.wall||{}).img||''};return p});renderWall();return true}
+ return false;
+}
+function wallInput(t){
+ const id=t.id;
+ if(id==='w-daycol'){if(wallOpen)setDayColor(wallOpen,t.value);return true}
+ if(id==='w-bg'||id==='w-cell'||id==='w-ink'){const k=id.slice(2);wallPut(w=>{w[k]=t.value});return true}
+ if(['w-op','w-fs','w-padL','w-padB'].includes(id)){const k=id.slice(2),v=+t.value;const o=$('#'+id+'-v');wallPut(w=>{w[k]=v});return true}
+ if(id==='w-mon'){wallPut(w=>{w.mon=t.checked});return true}
+ if(t.dataset?.wshow){const k=t.dataset.wshow;wallPut(w=>{w.show[k]=t.checked});return true}
+ if(id==='w-img'){const f=t.files?.[0];t.value='';if(!f||!sb||!uid)return true;
+  toast('배경 사진을 올리는 중이에요…');
+  shrink(f,2560).then(b=>uploadPhoto(b,'wall')).then(path=>{wallPut(w=>{w.img=path});toast('배경 사진을 바꿨어요.')}).catch(()=>toast('사진을 올리지 못했어요. 인터넷 연결을 확인해 주세요.'));return true}
+ return false;
+}
+document.addEventListener('change',ev=>{if(WALL)wallInput(ev.target)});
+setInterval(()=>{const t=ds(new Date());if(t!==wallToday){wallToday=t;if(WALL&&!wallApp){sel=t;subscribe();renderAll()}}},60000);
 
 /* ---------- install (PWA) ---------- */
 let bip=null;
