@@ -307,7 +307,7 @@ const note=t=>{$('#note').textContent=t||''};
 
 /* ---------- storage (Supabase) ---------- */
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-let cfg=store.get('lifelog.cfg',null),auth='init',userEmail='',sentTo='';
+let cfg=store.get('lifelog.cfg',null),auth='init',userEmail='',sentTo='',linkErr='',sendWait=0;
 let outbox=[],flushing=false,retryT=null;
 const obKey=()=>'lifelog.outbox.'+uid,cacheKey=()=>'lifelog.cache.'+uid;
 let chain=Promise.resolve();
@@ -924,7 +924,8 @@ function renderSet(){
   <label class="fl" for="login-email">이메일</label><input class="inp" id="login-email" type="email" autocomplete="email" value="${esc(sentTo)}">
   <div class="btns"><button class="pri" data-act="set-send">로그인 메일 받기</button></div>
   <label class="fl" for="login-pw">비밀번호 (만들어 둔 경우)</label><div class="search"><input class="inp" id="login-pw" type="password" autocomplete="current-password"><button class="ghost" data-act="set-pwin">비밀번호로 로그인</button></div>`;
-  if(sentTo)h+=`<p><b>${esc(sentTo)}</b>로 메일을 보냈어요. 메일의 링크를 이 기기에서 열어 주세요. 메일에 6자리 코드가 있으면 아래에 넣어도 돼요.</p>
+  if(linkErr)h+=`<p class="warn" style="color:var(--danger,#c0392b)">${esc(linkErr)}</p>`;
+  if(sentTo)h+=`<p><b>${esc(sentTo)}</b>로 메일을 보냈어요. 메일함에서 <b>가장 최근에 온</b> 로그인 메일을 열고 링크를 <b>한 번만</b> 눌러 주세요. 예전 메일의 링크는 이미 쓰였거나 새 메일이 오면서 막혀서 열리지 않아요. 메일에 6자리 코드가 있으면 아래에 넣어도 돼요.</p>
   <div class="search"><input class="inp num" id="login-code" inputmode="numeric" autocomplete="one-time-code" placeholder="코드"><button class="ghost" data-act="set-code">확인</button></div>
   <p>링크가 localhost로 열리면 Supabase의 Authentication → URL Configuration에서 Site URL을 <code>${esc(here())}</code>로 바꾼 뒤 메일을 다시 받아 주세요.</p>`;
   h+=`<h2>연결 정보</h2><p>${esc(cfg.url)}</p><div class="btns"><button class="ghost" data-act="set-reset">연결 정보 다시 넣기</button></div>`;
@@ -964,7 +965,9 @@ async function setAction(a,el){
  if(!sb)return;
  if(a==='set-send'){
   const em=$('#login-email').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){toast('이메일 주소를 확인해 주세요.');return}
+  if(Date.now()<sendWait){toast('방금 보낸 메일을 기다려 주세요. 1분 뒤에 다시 보낼 수 있어요.');return}
   el.disabled=true;const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:here()}});el.disabled=false;
+  if(!error){sendWait=Date.now()+60000;linkErr=''}
   if(error){toast(error.status===429?'메일을 너무 자주 보냈어요. 잠시 후 다시 해 주세요.':'메일을 보내지 못했어요. 연결 정보를 확인해 주세요.');return}
   sentTo=em;renderSet();return;
  }
@@ -1296,7 +1299,7 @@ function onSession(s){
   auth='out';uid=null;days={};allDays=null;subMonth='';outbox=[];prefs={ex:{},foods:{},memos:{},places:{}};
   note('로그인하면 기록을 저장하고 볼 수 있어요.');renderAll();setView('set');return;
  }
- auth='in';uid=nu;userEmail=s.user.email||'';sentTo='';
+ auth='in';uid=nu;userEmail=s.user.email||'';sentTo='';linkErr='';
  outbox=store.get(obKey(),[]);if(!Array.isArray(outbox))outbox=[];
  const c=store.get(cacheKey(),null);if(c?.days&&typeof c.days==='object')Object.assign(days,c.days);
  const p=store.get(cacheKey()+'.prefs',null);if(p)prefs=clonePrefs(p);
@@ -1308,6 +1311,11 @@ function start(){
  const hs=location.hash;
  if(hs.startsWith('#cfg=')){
   try{const o=JSON.parse(decodeURIComponent(escape(atob(hs.slice(5)))));if(/^https:\/\//.test(o?.u)&&o?.k&&!isSecret(o.k)){cfg={url:o.u,key:o.k};store.set('lifelog.cfg',cfg);toast('이 기기도 연결했어요. 이제 로그인해 주세요.')}}catch(e){}
+  history.replaceState(null,'',location.pathname+location.search);
+ }
+ if(/(^#|&)error(_code)?=/.test(hs)){
+  const q=new URLSearchParams(hs.slice(1)),c=q.get('error_code')||'';
+  linkErr=c==='otp_expired'?'방금 누른 로그인 링크는 이미 쓰였거나 예전 메일이라 열리지 않았어요. 아래에서 메일을 새로 받고, 가장 최근 메일의 링크를 한 번만 눌러 주세요.':'로그인 링크가 열리지 않았어요. 메일을 새로 받아 다시 해 주세요.';
   history.replaceState(null,'',location.pathname+location.search);
  }
  if(!window.supabase?.createClient){note('필요한 파일을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.');return}
