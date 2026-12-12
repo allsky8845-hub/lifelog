@@ -320,6 +320,7 @@ function applyOp(op,es){
  return es;
 }
 function change(op){
+ if(WKEY){toast('바탕화면에서는 적을 수 없어요. 날짜를 누르고 "크롬에서 적기"로 적어 주세요.');return}
  const d=op.date,cur=((days[d]||allDays?.[d])?.entries||[]).map(e=>({...e}));
  days[d]={date:d,entries:applyOp(op,cur)};
  if(allDays)allDays[d]=days[d];
@@ -344,6 +345,7 @@ async function flush(){
  if(ok)subscribe(true);
 }
 function mutatePrefs(fn){
+ if(WKEY){prefs=fn(clonePrefs(prefs));if(sb)sb.rpc('wall_put',{k:WKEY,dayc:prefs.dayc||{},wall:prefs.wall||{}}).then(({error})=>{if(error)toast('바탕화면 꾸미기를 저장하지 못했어요.')});return}
  prefs=fn(clonePrefs(prefs));renderSheetLists();
  if(uid)store.set(cacheKey()+'.prefs',prefs);
  if(!sb||!uid)return;
@@ -353,7 +355,7 @@ function mutatePrefs(fn){
  }).catch(()=>{});
 }
 async function loadPrefs(){
- if(!sb||!uid)return;
+ if(!sb||!uid||WKEY)return;
  const {data,error}=await sb.from('prefs').select('data').maybeSingle();
  if(!error&&data?.data){prefs=clonePrefs(data.data);store.set(cacheKey()+'.prefs',prefs);renderSheetLists();renderDay()}
 }
@@ -365,6 +367,7 @@ function subscribe(force){
  if(!sb||!uid)return;
  if(!force&&subMonth===month())return;
  subMonth=month();const m=subMonth,seq=++loadSeq;
+ if(WKEY){keyLoad(m,seq);return}
  clearTimeout(loadTimer);
  loadTimer=setTimeout(()=>note('기록을 아직 불러오지 못했어요. 인터넷 연결을 확인해 주세요. 지금 보이는 내용은 최신이 아닐 수 있어요.'),10000);
  sb.from('days').select('date,entries').eq('month',m).then(({data,error})=>{
@@ -378,6 +381,28 @@ function subscribe(force){
   store.set(cacheKey(),{m,days:Object.fromEntries(Object.entries(days).filter(([k])=>k.startsWith(m)))});
   renderAll();
  });
+}
+
+async function keyLoad(m,seq){
+ const {data,error}=await sb.rpc('wall_read',{k:WKEY,m});
+ if(seq!==loadSeq)return;
+ if(error){note('바탕화면 달력을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');return}
+ if(!data){note('바탕화면 주소가 더 이상 맞지 않아요. 앱 설정에서 바탕화면 주소를 다시 복사해 Lively에 넣어 주세요.');return}
+ note('');
+ for(const k of Object.keys(days))if(k.startsWith(m))delete days[k];
+ for(const x of data.days||[])days[x.date]={date:x.date,entries:Array.isArray(x.entries)?x.entries:[]};
+ if(data.prefs)prefs=clonePrefs(data.prefs);
+ renderAll();
+}
+async function wallImgUrl(path){try{const {data}=await sb.storage.from('photos').createSignedUrl(path,60*60*24*365);return data?.signedUrl||''}catch(e){return ''}}
+async function wallKeyUrl(rotate){
+ const need='먼저 Supabase에서 바탕화면 설정 SQL을 한 번 실행해야 해요.';
+ let k='';
+ if(!rotate){const {data,error}=await sb.from('wall_keys').select('key').maybeSingle();if(error){toast(need);return ''}k=data?.key||''}
+ if(!k){const b=new Uint8Array(24);crypto.getRandomValues(b);k=btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const {error}=await sb.from('wall_keys').upsert({user_id:uid,key:k});if(error){toast(need);return ''}}
+ const img=prefs.wall?.img;if(img&&isPath(img)){const u=await wallImgUrl(img);if(u)wallPut(w=>{w.imgUrl=u})}
+ return here()+'?wall=1&k='+k+'#cfg='+devLink().split('#cfg=')[1];
 }
 
 /* ---------- photos (Supabase storage) ---------- */
@@ -936,7 +961,7 @@ function renderSet(){
   <h2>위치</h2><label class="switch"><input type="checkbox" id="set-loc" ${store.get('lifelog.loc',true)!==false?'checked':''}>기록할 때 지금 위치 붙이기</label>
   <p>처음 기록할 때 위치 권한을 물어보면 허용해 주세요. 앱을 쓰지 않는 동안의 이동은 기록되지 않아요.</p>
   <h2>학교 탭</h2><label class="switch"><input type="checkbox" id="set-sch" ${schOn()?'checked':''}>학교 탭 보이기</label><p>끄면 학교 탭과 하루 화면의 시간표가 숨겨져요. 기록은 지워지지 않아요.</p>
-  <h2>바탕화면 달력</h2><p>이 주소를 바탕화면 프로그램(Lively Wallpaper)에 넣으면 달력이 바탕화면에 늘 떠 있어요. 연결 설정이 들어 있는 주소라 내 PC에만 넣어 주세요. 색과 배경은 달력 위의 꾸미기에서 바꿔요.</p><div class="btns"><button class="ghost" data-act="wcopy">바탕화면 주소 복사</button><a class="ghost" href="?wall=1" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">이 창에서 미리 보기</a></div><div id="wallbox"></div>
+  <h2>바탕화면 달력</h2><p>이 주소를 바탕화면 프로그램(Lively Wallpaper)에 넣으면 달력이 바탕화면에 늘 떠 있어요. 주소 안에 나만의 열쇠가 들어 있어서 로그인하지 않아도 기록이 보여요. 그래서 이 주소는 내 PC에만 넣고 다른 사람에게 보내지 마세요. 바탕화면에서는 보기와 색 바꾸기만 되고, 적는 건 크롬에서 해요.</p><div class="btns"><button class="ghost" data-act="wcopy">바탕화면 주소 복사</button><button class="ghost" data-act="wkeynew">주소 새로 만들기</button><a class="ghost" href="?wall=1" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">이 창에서 미리 보기</a></div><div id="wallbox"></div><p class="d" style="color:var(--sub)">주소가 남에게 알려졌다면 "주소 새로 만들기"를 누르세요. 예전 주소는 바로 안 열려요.</p>
   <h2>학교 시간표</h2><p>평일 하루 화면에 그날 수업이 교시별로 보여요.</p><div class="btns"><button class="ghost" data-act="tt">${prefs.tt?'시간표 고치기':'시간표 만들기'}</button></div>
   <h2>다른 기기 연결</h2><p>이 링크를 폰이나 다른 PC에서 열면 연결 설정이 끝나요. 내 기기끼리만 보내 주세요.</p><div class="btns"><button class="ghost" data-act="set-link">연결 링크 복사</button></div><div id="linkbox"></div>
   <h2>기록 가져오기</h2><p>예전 하루 기록 페이지에서 내보낸 내용을 붙여 넣거나 파일을 골라 주세요. 같은 기록은 한 번만 들어가요.</p>
@@ -1178,6 +1203,7 @@ function schClick(a,ds_,el){
 
 /* ---------- desktop wallpaper calendar (?wall) ---------- */
 const WALL=new URLSearchParams(location.search).has('wall');
+const WKEY=WALL?(new URLSearchParams(location.search).get('k')||'').replace(/[^A-Za-z0-9_-]/g,''):'';
 let wallApp=false,wallOpen=null,wallSet=false,wallToday=ds(new Date());
 const WCOL=[['노랑','#f2c94c'],['주황','#f2994a'],['빨강','#eb5757'],['분홍','#f06fa5'],['보라','#9b6bff'],['파랑','#4a8cff'],['청록','#2bb3a3'],['초록','#6fcf97'],['갈색','#a0704a'],['회색','#8a8f98']];
 const WDEF={bg:'#1f2d3d',cell:'#0b1220',ink:'#ffffff',op:45,fs:14,padL:0,padB:48,mon:false,img:'',show:{todo:true,sch:true,fit:false,food:false,spend:false}};
@@ -1208,7 +1234,7 @@ function renderWall(){
  const off=(new Date(y,m,1).getDay()-(c.mon?1:0)+7)%7,weeks=Math.ceil((off+n)/7);
  const wds=c.mon?[...WD.slice(1),WD[0]]:WD;
  el.style.cssText=`--wink:${okHex(c.ink)?c.ink:'#fff'};--wfs:${+c.fs||14}px;padding:16px max(16px,${+c.padL||0}px) ${Math.max(16,+c.padB||0)}px max(16px,${+c.padL||0}px);background-color:${okHex(c.bg)?c.bg:'#1f2d3d'}`;
- const bgImg=c.img&&isPath(c.img)?`<img class="wbg" data-ph="${esc(c.img)}" ${purl[c.img]?`src="${esc(purl[c.img])}"`:''} alt="">`:'';
+ const bgImg=WKEY?(c.imgUrl&&/^https:\/\//.test(c.imgUrl)?`<img class="wbg" src="${esc(c.imgUrl)}" alt="">`:''):c.img&&isPath(c.img)?`<img class="wbg" data-ph="${esc(c.img)}" ${purl[c.img]?`src="${esc(purl[c.img])}"`:''} alt="">`:'';
  let h=bgImg+`<div class="wtop"><div class="wtoday">오늘은 ${td.getFullYear()}년 ${td.getMonth()+1}월 ${td.getDate()}일 ${WD[td.getDay()]}요일</div><span class="sp"></span>
  <button class="wbtn" data-act="pm" aria-label="이전 달">‹</button><div class="wmon">${y}년 ${m+1}월</div><button class="wbtn" data-act="nm" aria-label="다음 달">›</button>
  <button class="wbtn" data-act="today">오늘</button><button class="wbtn" data-act="wset">꾸미기</button><button class="wbtn" data-act="wapp">앱 화면</button></div>
@@ -1231,7 +1257,7 @@ function wallDayHtml(k,c){
  const list=es.filter(e=>KINDS[e.t]||(e.t==='sch'&&e.k==='plan'&&schOn())).sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'));
  return `<div class="wpop" role="dialog" aria-label="${dt.getMonth()+1}월 ${dt.getDate()}일"><div class="cal-h"><h2>${dt.getMonth()+1}월 ${dt.getDate()}일 ${WD[dt.getDay()]}요일</h2><button class="icon" data-act="wclose" aria-label="닫기">✕</button></div>
  <div>${list.length?list.map(e=>e.t==='sch'?schRow(e,false):rowHtml(e)).join(''):'<p class="d" style="color:var(--sub)">아직 적은 게 없어요.</p>'}</div>
- <div class="btns"><button class="ghost" data-act="wnew" data-type="todo">할 일 적기</button>${schOn()?'<button class="ghost" data-act="wnewsch">학교 일정 적기</button>':''}<button class="ghost" data-act="wopen">이날 전체 보기</button><a class="ghost btnlink" href="${esc(here()+'?d='+k)}" target="_blank" rel="noopener">크롬에서 적기</a></div>
+ <div class="btns">${WKEY?'':`<button class="ghost" data-act="wnew" data-type="todo">할 일 적기</button>${schOn()?'<button class="ghost" data-act="wnewsch">학교 일정 적기</button>':''}<button class="ghost" data-act="wopen">이날 전체 보기</button>`}<a class="ghost btnlink" href="${esc(here()+'?d='+k)}" target="_blank" rel="noopener">크롬에서 적기</a></div>
  <span class="fl">이날 색</span><div class="wsw">${WCOL.map(([nm,v])=>`<button class="${col===v?'on':''}" data-act="wcol" data-c="${v}" style="background:${v}" aria-label="${nm}"></button>`).join('')}<button class="none ${col?'':'on'}" data-act="wcol" data-c="" aria-label="색 없음">없음</button><label class="wpick" aria-label="다른 색 고르기"><input type="color" id="w-daycol" value="${okHex(col)?col:'#f2c94c'}">직접</label></div></div>`;
 }
 function wallSetHtml(c){
@@ -1243,7 +1269,7 @@ function wallSetHtml(c){
  ${rng('w-op','칸 진하기',c.op,0,100,'%')}${rng('w-fs','글자 크기',c.fs,10,24,'px')}${rng('w-padL','왼쪽 여백',c.padL,0,400,'px')}${rng('w-padB','아래 여백',c.padB,0,200,'px')}
  <label class="switch"><input type="checkbox" id="w-mon" ${c.mon?'checked':''}>월요일부터 시작</label>
  <span class="fl">달력에 보일 것</span>${sh.map(([k,l])=>`<label class="switch"><input type="checkbox" data-wshow="${k}" ${c.show[k]?'checked':''}>${l}</label>`).join('')}
- <span class="fl">배경 사진</span><div class="btns" style="margin-top:0"><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">사진 고르기<input type="file" id="w-img" accept="image/*" hidden></label>${c.img?'<button class="ghost" data-act="wnoimg">사진 빼기</button>':''}</div>
+ ${WKEY?'<span class="fl">배경 사진</span><p class="d" style="color:var(--sub)">배경 사진은 크롬의 앱 설정에서 바탕화면 달력 미리 보기를 열어 바꿔 주세요.</p><div hidden>':''}<span class="fl">배경 사진</span><div class="btns" style="margin-top:0"><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">사진 고르기<input type="file" id="w-img" accept="image/*" hidden></label>${c.img?'<button class="ghost" data-act="wnoimg">사진 빼기</button>':''}</div>${WKEY?'</div>':''}
  <div class="btns"><button class="ghost" data-act="wreset">처음 색으로</button></div></div>`;
 }
 function wallPut(fn){mutatePrefs(p=>{p.wall={...WDEF,...(p.wall||{})};p.wall.show={...WDEF.show,...(p.wall.show||{})};fn(p.wall);return p});renderWall()}
@@ -1260,8 +1286,9 @@ function wallClick(a,ds_){
  if(a==='wopen'){sel=wallOpen||sel;wallOpen=null;wallApp=true;applyWall();setView('day');renderAll();return true}
  if(a==='wapp'){wallApp=true;wallOpen=null;wallSet=false;applyWall();renderAll();return true}
  if(a==='wback'){wallApp=false;applyWall();return true}
- if(a==='wcopy'){copyText(here()+'?wall=1#cfg='+devLink().split('#cfg=')[1],'#wallbox');return true}
- if(a==='wnoimg'){wallPut(w=>{w.img=''});return true}
+ if(a==='wcopy'||a==='wkeynew'){if(!uid||WKEY)return true;wallKeyUrl(a==='wkeynew').then(u=>{if(u){copyText(u,'#wallbox');if(a==='wkeynew')toast('새 주소를 복사했어요. 예전 바탕화면 주소는 이제 안 열려요.')}});return true}
+ if(WKEY&&(a==='wapp'||a==='wopen'||a==='wnew'||a==='wnewsch')){window.open(here()+'?d='+(wallOpen||sel),'_blank');return true}
+ if(a==='wnoimg'){wallPut(w=>{w.img='';w.imgUrl=''});return true}
  if(a==='wreset'){mutatePrefs(p=>{p.wall={...WDEF,show:{...WDEF.show},img:(p.wall||{}).img||''};return p});renderWall();return true}
  return false;
 }
@@ -1274,7 +1301,7 @@ function wallInput(t){
  if(t.dataset?.wshow){const k=t.dataset.wshow;wallPut(w=>{w.show[k]=t.checked});return true}
  if(id==='w-img'){const f=t.files?.[0];t.value='';if(!f||!sb||!uid)return true;
   toast('배경 사진을 올리는 중이에요…');
-  shrink(f,2560).then(b=>uploadPhoto(b,'wall')).then(path=>{wallPut(w=>{w.img=path});toast('배경 사진을 바꿨어요.')}).catch(()=>toast('사진을 올리지 못했어요. 인터넷 연결을 확인해 주세요.'));return true}
+  shrink(f,2560).then(b=>uploadPhoto(b,'wall')).then(async path=>{const u=await wallImgUrl(path);wallPut(w=>{w.img=path;w.imgUrl=u});toast('배경 사진을 바꿨어요.')}).catch(()=>toast('사진을 올리지 못했어요. 인터넷 연결을 확인해 주세요.'));return true}
  return false;
 }
 document.addEventListener('change',ev=>{if(WALL)wallInput(ev.target)});
@@ -1339,7 +1366,7 @@ function onSession(s){
 function start(){
  const hs=location.hash;
  if(hs.startsWith('#cfg=')){
-  try{const o=JSON.parse(decodeURIComponent(escape(atob(hs.slice(5)))));if(/^https:\/\//.test(o?.u)&&o?.k&&!isSecret(o.k)){cfg={url:o.u,key:o.k};store.set('lifelog.cfg',cfg);toast('이 기기도 연결했어요. 이제 로그인해 주세요.')}}catch(e){}
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(hs.slice(5)))));if(/^https:\/\//.test(o?.u)&&o?.k&&!isSecret(o.k)){cfg={url:o.u,key:o.k};store.set('lifelog.cfg',cfg);if(!WKEY)toast('이 기기도 연결했어요. 이제 로그인해 주세요.')}}catch(e){}
   history.replaceState(null,'',location.pathname+location.search);
  }
  if(/(^#|&)error(_code)?=/.test(hs)){
@@ -1349,8 +1376,14 @@ function start(){
  }
  if(!window.supabase?.createClient){note('필요한 파일을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.');return}
  if(!cfg){note('처음 한 번만 연결 설정이 필요해요.');setView('set');return}
- try{sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'implicit'}})}
+ try{sb=supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:!WKEY,autoRefreshToken:!WKEY,detectSessionInUrl:true,flowType:'implicit'}})}
  catch(e){note('연결 정보가 올바르지 않아요. 다시 넣어 주세요.');store.del('lifelog.cfg');cfg=null;setView('set');return}
+ if(WKEY){
+  uid='wallkey';auth='in';note('');renderAll();subscribe(true);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')subscribe(true)});
+  setInterval(()=>{if(document.visibilityState==='visible')subscribe(true)},60000);
+  return;
+ }
  sb.auth.onAuthStateChange((ev,s)=>{setTimeout(()=>onSession(s),0)});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&uid){subscribe(true);loadPrefs();flush()}});
  window.addEventListener('online',()=>flush());
