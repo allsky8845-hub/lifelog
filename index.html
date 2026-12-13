@@ -889,8 +889,15 @@ async function reverse(lat,lng){
 }
 function locate(manual){
  if(!F||!F.isNew||!navigator.geolocation)return;
- if(!manual&&(store.get('lifelog.loc',true)===false||F.locSkip))return;
+ if(!manual&&(WALL||store.get('lifelog.loc',true)===false||F.locSkip))return;
  if(F.place?.lat!=null)return;
+ if(!manual){
+  // 저절로 붙일 때는 이미 허용된 경우에만. 묻는 창은 "지금 위치 붙이기"를 누를 때만 떠요.
+  const f1=F;
+  if(!navigator.permissions?.query)return;
+  navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted'&&F===f1)locate(true)}).catch(()=>{});
+  return;
+ }
  const f0=F;f0.locating=true;f0.locErr='';updLoc();
  navigator.geolocation.getCurrentPosition(p=>{
   f0.locating=false;
@@ -960,7 +967,7 @@ function renderSet(){
   <label class="fl" for="set-pw2">한 번 더</label><input class="inp" id="set-pw2" type="password" autocomplete="new-password">
   <div class="btns"><button class="ghost" data-act="set-pw">비밀번호 저장</button></div>
   <h2>위치</h2><label class="switch"><input type="checkbox" id="set-loc" ${store.get('lifelog.loc',true)!==false?'checked':''}>기록할 때 지금 위치 붙이기</label>
-  <p>처음 기록할 때 위치 권한을 물어보면 허용해 주세요. 앱을 쓰지 않는 동안의 이동은 기록되지 않아요.</p>
+  <p>처음 한 번은 기록 창에서 "지금 위치 붙이기"를 누르고 위치를 허용해 주세요. 그다음부터는 기록할 때 저절로 붙어요. 바탕화면 달력에서는 위치를 묻지 않아요. 앱을 쓰지 않는 동안의 이동은 기록되지 않아요.</p>
   <h2>학교 탭</h2><label class="switch"><input type="checkbox" id="set-sch" ${schOn()?'checked':''}>학교 탭 보이기</label><p>끄면 학교 탭과 하루 화면의 시간표가 숨겨져요. 기록은 지워지지 않아요.</p>
   <h2>바탕화면 달력</h2><p>이 주소를 바탕화면 프로그램(Lively Wallpaper)에 넣으면 달력이 바탕화면에 늘 떠 있어요. 주소 안에 나만의 열쇠가 들어 있어서 로그인하지 않아도 기록이 보여요. 그래서 이 주소는 내 PC에만 넣고 다른 사람에게 보내지 마세요. 바탕화면에서는 보기와 색 바꾸기만 되고, 적는 건 크롬에서 해요.</p><div class="btns"><button class="ghost" data-act="wcopy">바탕화면 주소 복사</button><button class="ghost" data-act="wkeynew">주소 새로 만들기</button><a class="ghost" href="?wall=1" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit">이 창에서 미리 보기</a></div><div id="wallbox"></div><p class="d" style="color:var(--sub)">주소가 남에게 알려졌다면 "주소 새로 만들기"를 누르세요. 예전 주소는 바로 안 열려요.</p>
   <h2>학교 시간표</h2><p>평일 하루 화면에 그날 수업이 교시별로 보여요.</p><div class="btns"><button class="ghost" data-act="tt">${prefs.tt?'시간표 고치기':'시간표 만들기'}</button></div>
