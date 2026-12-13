@@ -308,7 +308,8 @@ const note=t=>{$('#note').textContent=t||''};
 
 /* ---------- storage (Supabase) ---------- */
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-let cfg=store.get('lifelog.cfg',null),auth='init',userEmail='',sentTo='',linkErr='',sendWait=0;
+const DEF_CFG={url:'https://ruqkesxkirhtwzoyzbbf.supabase.co',key:'sb_publishable_IOAj6Pum8pz9cKLOuc8rvg_td1PNIGA'};
+let cfg=store.get('lifelog.cfg',null)||DEF_CFG,auth='init',userEmail='',sentTo='',linkErr='',sendWait=0;
 let outbox=[],flushing=false,retryT=null;
 const obKey=()=>'lifelog.outbox.'+uid,cacheKey=()=>'lifelog.cache.'+uid;
 let chain=Promise.resolve();
