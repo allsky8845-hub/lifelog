@@ -255,6 +255,10 @@ img[data-ph]:not([src]){background:var(--panel)}
 .pji .w{font-size:13px;color:var(--sub);white-space:nowrap}.pji.late .w{color:var(--danger,#d64545)}
 .pjf .irow{display:grid;grid-template-columns:minmax(0,1fr) 9.5em 2.4em;gap:6px;margin-top:6px;align-items:center}
 .pjf .irow button{min-height:40px}
+.pjsh{display:flex;align-items:center;gap:8px;margin:4px 2px 0}.pjsh h3{flex:1;margin:0;font-size:15px;color:var(--sub)}
+.pjbar.mo{padding:0 12px}.pjbar.mo .pji:last-child{border-bottom:0}
+.mot{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;flex-direction:column}.mot small{font-size:12px;color:var(--sub)}.mot:focus-visible{outline:2px solid var(--todo)}
+.pji .w.soon{color:var(--danger,#d64545);font-weight:600}
 .wallmode .pjd,.wallmode .pjshade{display:none!important}
 </style>
 </head>
@@ -294,7 +298,7 @@ img[data-ph]:not([src]){background:var(--panel)}
   </div>
  </div>
 </div>
-<aside class="pjd" id="pjd" aria-label="프로젝트"><div class="pjh"><h2>프로젝트</h2><button class="ghost" data-pj="new">+ 프로젝트</button><button class="icon" data-pj="close" aria-label="프로젝트 닫기">✕</button></div><div id="pjlist"></div></aside>
+<aside class="pjd" id="pjd" aria-label="프로젝트"><div class="pjh"><h2>기한 모음</h2><button class="ghost" data-pj="new">+ 프로젝트</button><button class="icon" data-pj="close" aria-label="프로젝트 닫기">✕</button></div><div id="pjlist"></div></aside>
 <div class="pjshade" id="pjshade" data-pj="close"></div>
 <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="toastT"></span><button id="toastB" hidden>되돌리기</button></div>
@@ -522,7 +526,7 @@ function renderDay(){
  const ss=schOn()?schOf(sel):[];
  if(schOn())h+=ttHtml(sel);
  if(ss.length)h+=`<div class="sec" style="--c:var(--sch)"><h2>학교 <span>${ss.length}</span></h2><div class="list">${ss.map(e=>schRow(e)).join('')}</div></div>`;
- const pjh=WALL?'':pjDueHtml(sel);h+=pjh;
+ const pjh=WALL?'':moDueHtml(sel)+pjDueHtml(sel);h+=pjh;
  if(!es.length&&!ss.length&&!pjh)h+=`<div class="empty">이날은 아직 기록이 없어요. 위 버튼을 누르면 바로 남길 수 있어요.</div>`;
  for(const t of ORDER){const l=by(t);if(!l.length)continue;
   const tot=t==='spend'?`<span class="num">${won(sp)}</span>`:`<span>${l.length}</span>`;
@@ -531,7 +535,7 @@ function renderDay(){
  if(pts.length)h+=`<div class="sec" style="--c:var(--ink)"><h2>오늘 다닌 곳 <span>${pts.length}</span></h2><div class="map" id="daymap"></div></div>`;
  $('#v-day').innerHTML=h;
  drawMap(pts);
- if(!pjEdit&&$('#pjd')?.classList.contains('open'))renderPj();
+ if(!pjEdit&&!moEdit&&$('#pjd')?.classList.contains('open'))renderPj();
 }
 
 /* ---------- projects (사이드바) ---------- */
@@ -578,18 +582,20 @@ function pjRead(){
 }
 function renderPj(){
  const el=$('#pjlist');if(!el)return;
+ if(moEdit){el.innerHTML=moForm();return}
  if(pjEdit){el.innerHTML=pjForm();return}
  const l=pjs().slice().sort((a,b)=>(!!a.done-!!b.done)||(a.end||'9').localeCompare(b.end||'9'));
- el.innerHTML=l.length?l.map(pjBar).join(''):'<div class="empty">아직 프로젝트가 없어요. "+ 프로젝트"를 눌러 사업이나 일의 끝나는 날과 세부 기한을 적어 두세요.</div>';
+ el.innerHTML=moSection()+'<div class="pjsh"><h3>프로젝트</h3></div>'+(l.length?l.map(pjBar).join(''):'<div class="empty">아직 프로젝트가 없어요. "+ 프로젝트"를 눌러 사업이나 일의 끝나는 날과 세부 기한을 적어 두세요.</div>');
 }
 function pjClick(b){
  const a=b.dataset.pj,id=b.dataset.id;
+ if(a.startsWith('mo')&&moClick(a,b))return;
  if(a==='open'){pjDrawer();return}
  if(a==='goto'){pjEdit=null;pjOpen[id]=true;pjDrawer(true);return}
  if(a==='close'){pjDrawer(false);return}
  if(a==='tog'){pjOpen[id]=!pjOpen[id];renderPj();return}
- if(a==='new'){pjEdit={isNew:true,id:uidGen(),name:'',end:'',note:'',done:false,items:[{id:uidGen(),title:'',due:'',done:false}]};pjDelArm=false;pjDrawer(true);renderPj();$('#pj-name')?.focus();return}
- if(a==='edit'){const pj=pjs().find(x=>x.id===id);if(!pj)return;pjEdit={...JSON.parse(JSON.stringify(pj)),items:(pj.items||[]).map(i=>({...i}))};if(!pjEdit.items.length)pjEdit.items.push({id:uidGen(),title:'',due:'',done:false});pjDelArm=false;renderPj();return}
+ if(a==='new'){moEdit=null;pjEdit={isNew:true,id:uidGen(),name:'',end:'',note:'',done:false,items:[{id:uidGen(),title:'',due:'',done:false}]};pjDelArm=false;pjDrawer(true);renderPj();$('#pj-name')?.focus();return}
+ if(a==='edit'){const pj=pjs().find(x=>x.id===id);if(!pj)return;moEdit=null;pjEdit={...JSON.parse(JSON.stringify(pj)),items:(pj.items||[]).map(i=>({...i}))};if(!pjEdit.items.length)pjEdit.items.push({id:uidGen(),title:'',due:'',done:false});pjDelArm=false;renderPj();return}
  if(a==='iadd'){pjRead();pjEdit.items.push({id:uidGen(),title:'',due:'',done:false});renderPj();document.querySelector(`[data-pjt="${pjEdit.items.length-1}"]`)?.focus();return}
  if(a==='irm'){pjRead();pjEdit.items.splice(+b.dataset.n,1);renderPj();return}
  if(a==='cancel'){pjEdit=null;pjDelArm=false;renderPj();return}
@@ -606,12 +612,68 @@ function pjClick(b){
  if(a==='ichk'){const pj=pjs().find(x=>x.id===id);if(!pj)return;const n=JSON.parse(JSON.stringify(pj));const it=(n.items||[]).find(i=>i.id===b.dataset.iid);if(!it)return;it.done=!it.done;n.ts=Date.now();pjSave(n);renderPj();renderDay();return}
 }
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-pj]');if(!b)return;ev.stopPropagation();ev.preventDefault();pjClick(b)},true);
-document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#pjd')?.classList.contains('open')&&!$('#sheet')?.classList.contains('open')){if(pjEdit){pjEdit=null;renderPj()}else pjDrawer(false)}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&$('#pjd')?.classList.contains('open')&&!$('#sheet')?.classList.contains('open')){if(pjEdit||moEdit){pjEdit=null;moEdit=null;renderPj()}else pjDrawer(false)}});
 function pjDueHtml(k){
  const out=[];
  for(const pj of pjs()){if(pj.done)continue;if(pj.end===k)out.push({p:pj,t:'프로젝트 끝나는 날',done:false});for(const i of pj.items||[])if(i.due===k)out.push({p:pj,t:i.title,done:i.done})}
  if(!out.length)return '';
  return `<div class="sec" style="--c:var(--sch)"><h2>프로젝트 기한 <span>${out.length}</span></h2><div class="list">${out.map(x=>`<div class="row ${x.done?'done':''}"><div class="main"><div class="t">${esc(x.t)}</div><div class="d"><button class="chip" style="min-height:0;padding:2px 8px;font-size:13px" data-pj="goto" data-id="${esc(x.p.id)}">${esc(x.p.name)}</button></div></div></div>`).join('')}</div></div>`;
+}
+
+/* ---------- 매달 할 일 ---------- */
+let moEdit=null,moDelArm=false;
+const mos=()=>Array.isArray(prefs.monthly)?prefs.monthly:[];
+function moDue(mo,ym){const [y,m]=ym.split('-').map(Number),last=new Date(y,m,0).getDate(),day=mo.day==='last'?last:Math.min(+mo.day||1,last);return ym+'-'+String(day).padStart(2,'0')}
+function nextYm(ym){const [y,m]=ym.split('-').map(Number);return ds(new Date(y,m,1)).slice(0,7)}
+function moNext(mo){let ym=ds(new Date()).slice(0,7);if(mo.start&&mo.start>ym)ym=mo.start;while((mo.done||{})[ym])ym=nextYm(ym);return {ym,due:moDue(mo,ym)}}
+const moDayTxt=mo=>mo.day==='last'?'매달 말일':'매달 '+(+mo.day||1)+'일';
+function moSave(mo){mutatePrefs(p=>{const l=(Array.isArray(p.monthly)?p.monthly:[]).filter(x=>x.id!==mo.id);l.push(mo);p.monthly=l;return p})}
+function moSetDone(id,ym,on){const mo=mos().find(x=>x.id===id);if(!mo)return;const n=JSON.parse(JSON.stringify(mo));n.done=n.done||{};if(on)n.done[ym]=true;else delete n.done[ym];const ks=Object.keys(n.done).sort();while(ks.length>24)delete n.done[ks.shift()];moSave(n)}
+function moSection(){
+ const l=mos().map(mo=>({mo,n:moNext(mo)})).sort((a,b)=>a.n.due.localeCompare(b.n.due));
+ let h=`<div class="pjsh"><h3>매달 할 일</h3><button class="ghost" data-pj="monew">+ 매달 할 일</button></div>`;
+ if(!l.length)return h+'<p class="pnote" style="margin:0 2px 6px">매달 하는 일을 날짜와 함께 적어 두면 다가올 때 D-day로 알려 드려요.</p>';
+ return h+`<div class="pjbar mo">${l.map(({mo,n})=>{const d=dday(n.due),soon=d.n<=(+mo.warn||7);return `<div class="pji ${d.n<0?'late':''}"><button class="chk sch" data-pj="mochk" data-id="${esc(mo.id)}" data-ym="${n.ym}" aria-label="${esc(mo.title)} 이번 달 끝냄"></button><button class="t mot" data-pj="moedit" data-id="${esc(mo.id)}"><b>${esc(mo.title)}</b><small>${moDayTxt(mo)}</small></button><span class="w num ${soon?'soon':''}">${esc(md(n.due))} · ${esc(d.t)}</span></div>`}).join('')}</div>`;
+}
+function moForm(){
+ const f=moEdit;
+ return `<div class="pjf"><h3 style="margin:4px 0 8px">${f.isNew?'새 매달 할 일':'매달 할 일 고치기'}</h3>
+ <label class="fl" for="mo-title">할 일</label><input class="inp" id="mo-title" value="${esc(f.title)}" placeholder="예: 출석부 마감, 공과금 내기" autocomplete="off">
+ <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div><label class="fl" for="mo-day">매달 며칠</label><select class="inp" id="mo-day">${Array.from({length:31},(_,i)=>`<option value="${i+1}" ${String(f.day)===String(i+1)?'selected':''}>${i+1}일</option>`).join('')}<option value="last" ${f.day==='last'?'selected':''}>말일</option></select></div>
+ <div><label class="fl" for="mo-warn">며칠 전부터 알림</label><input class="inp num" id="mo-warn" inputmode="numeric" value="${esc(String(f.warn??7))}"></div></div>
+ <p class="pnote">31일처럼 그달에 없는 날은 그달 마지막 날로 잡아요.</p>
+ <label class="fl" for="mo-note">메모</label><textarea class="inp" id="mo-note">${esc(f.note||'')}</textarea>
+ <div class="btns">${f.isNew?'':`<button class="danger" data-pj="model">${moDelArm?'한 번 더 누르면 지워요':'지우기'}</button>`}<button class="ghost" data-pj="mocancel">취소</button><button class="pri" data-pj="mosave">저장</button></div></div>`;
+}
+function moClick(a,b){
+ const id=b.dataset.id;
+ if(a==='monew'){pjEdit=null;moEdit={isNew:true,id:uidGen(),title:'',day:String(new Date().getDate()),warn:7,note:''};moDelArm=false;pjDrawer(true);renderPj();$('#mo-title')?.focus();return true}
+ if(a==='moedit'){const mo=mos().find(x=>x.id===id);if(!mo)return true;pjEdit=null;moEdit=JSON.parse(JSON.stringify(mo));moDelArm=false;pjDrawer(true);renderPj();return true}
+ if(a==='mocancel'){moEdit=null;moDelArm=false;renderPj();return true}
+ if(a==='mosave'){
+  const f=moEdit,title=$('#mo-title').value.trim();if(!title){toast('할 일을 적어 주세요.');$('#mo-title').focus();return true}
+  const day=$('#mo-day').value,warn=Math.max(0,Math.min(60,parseInt($('#mo-warn').value,10)||0));
+  const mo={id:f.id,title,day:day==='last'?'last':String(+day||1),warn,note:$('#mo-note').value.trim(),done:f.done||{},start:f.start||''};
+  if(f.isNew){const ym=ds(new Date()).slice(0,7);mo.start=moDue(mo,ym)<ds(new Date())?nextYm(ym):ym}
+  moEdit=null;moSave(mo);renderPj();renderDay();toast(f.isNew?'매달 할 일을 만들었어요.':'고쳤어요.');return true}
+ if(a==='model'){
+  if(!moDelArm){moDelArm=true;renderPj();return true}
+  const mo=mos().find(x=>x.id===moEdit?.id);moEdit=null;moDelArm=false;
+  if(mo){lastDel={mo:JSON.parse(JSON.stringify(mo))};mutatePrefs(p=>{p.monthly=(Array.isArray(p.monthly)?p.monthly:[]).filter(x=>x.id!==mo.id);return p})}
+  renderPj();renderDay();toast('매달 할 일을 지웠어요.',true);return true}
+ if(a==='mochk'){const ym=b.dataset.ym,mo=mos().find(x=>x.id===id);if(!mo||!ym)return true;const on=!(mo.done||{})[ym];moSetDone(id,ym,on);renderPj();renderDay();if(on){lastDel={moun:{id,ym}};toast(`${mo.title}, ${+ym.slice(5)}월 것 끝냈어요.`,true)}return true}
+ return false;
+}
+function moDueHtml(k){
+ const t=ds(new Date()),out=[];
+ for(const mo of mos()){
+  const ym=k.slice(0,7);
+  if(moDue(mo,ym)===k&&ym>=(mo.start||'')){out.push({mo,ym,due:k,done:!!(mo.done||{})[ym]});continue}
+  if(k===t){const n=moNext(mo),d=dday(n.due);if(d.n<=(+mo.warn||7))out.push({mo,ym:n.ym,due:n.due,done:false})}
+ }
+ if(!out.length)return '';
+ out.sort((a,b)=>a.due.localeCompare(b.due));
+ return `<div class="sec" style="--c:var(--sch)"><h2>매달 할 일 <span>${out.length}</span></h2><div class="list">${out.map(x=>{const d=dday(x.due);return `<div class="row ${x.done?'done':''}"><button class="chk sch ${x.done?'on':''}" data-pj="mochk" data-id="${esc(x.mo.id)}" data-ym="${x.ym}" aria-label="끝냄">${x.done?'✓':''}</button><div class="main"><div class="t">${esc(x.mo.title)}</div><div class="d">${esc(md(x.due))}${x.done?'':' · '+esc(d.t)}${x.mo.note?' · '+esc(x.mo.note):''}</div></div></div>`}).join('')}</div></div>`;
 }
 
 /* ---------- calendar ---------- */
@@ -865,7 +927,7 @@ function del(){
  change({date:d,del:e.id});
  closeSheet();toast('지웠어요.',true);
 }
-function undo(){if(!lastDel)return;const L=lastDel;lastDel=null;if(L.pj){pjSave(L.pj);renderPj();renderDay();toast('되돌렸어요.');return}if(L.list)for(const x of L.list)change({date:x.d,put:x.e});else change({date:L.d,put:L.e});toast('되돌렸어요.')}
+function undo(){if(!lastDel)return;const L=lastDel;lastDel=null;if(L.pj){pjSave(L.pj);renderPj();renderDay();toast('되돌렸어요.');return}if(L.mo){moSave(L.mo);renderPj();renderDay();toast('되돌렸어요.');return}if(L.moun){moSetDone(L.moun.id,L.moun.ym,false);renderPj();renderDay();toast('되돌렸어요.');return}if(L.list)for(const x of L.list)change({date:x.d,put:x.e});else change({date:L.d,put:L.e});toast('되돌렸어요.')}
 
 /* ---------- photos ---------- */
 function gps(buf){
