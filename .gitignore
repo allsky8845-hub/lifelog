@@ -1,0 +1,12 @@
+# 비밀값: 절대 올리지 않아요. 이름만 .env.example에 적어요.
+.env
+.env.*
+!.env.example
+
+# 테스트 도구 설치 폴더
+node_modules/
+
+# 운영체제·편집기 파일
+.DS_Store
+Thumbs.db
+*.log

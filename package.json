@@ -1,0 +1,11 @@
+{
+  "name": "lifelog",
+  "private": true,
+  "description": "하루 기록 앱 테스트용 설정. 앱 자체는 빌드 없이 index.html 하나로 돌아가요.",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}
