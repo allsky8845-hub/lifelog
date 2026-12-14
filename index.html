@@ -233,11 +233,11 @@ img[data-ph]:not([src]){background:var(--panel)}
 .wrow input[type=range]{flex:1}
 .wrow input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;padding:2px;background:none}
 .wrow b{width:3.5em;text-align:right;font-weight:600}
-.pjd{position:fixed;top:0;right:0;bottom:0;width:min(400px,94vw);background:var(--bg);border-left:1px solid var(--line);z-index:45;transform:translateX(105%);visibility:hidden;transition:transform .18s ease-out,visibility .18s;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px))}
+.pjd{position:fixed;top:0;right:0;bottom:0;width:min(400px,94vw);background:var(--bg);border-left:1px solid var(--line);z-index:36;transform:translateX(105%);visibility:hidden;transition:transform .18s ease-out,visibility .18s;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(14px + env(safe-area-inset-bottom,0px))}
 .pjd.open{transform:none;visibility:visible;box-shadow:-8px 0 24px color-mix(in srgb,#000 18%,transparent)}
 .pjh{display:flex;align-items:center;gap:8px;margin-bottom:12px}.pjh h2{flex:1;margin:0;font-size:20px}
 #pjlist{overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
-.pjshade{position:fixed;inset:0;background:color-mix(in srgb,#000 35%,transparent);z-index:44;display:none}
+.pjshade{position:fixed;inset:0;background:color-mix(in srgb,#000 35%,transparent);z-index:35;display:none}
 .pjshade.open{display:block}
 @media(min-width:1200px){.pjshade.open{display:none}body.pjon{padding-right:400px}}
 .pjbar{border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;border-left:5px solid var(--sch)}
@@ -259,6 +259,16 @@ img[data-ph]:not([src]){background:var(--panel)}
 .pjbar.mo{padding:0 12px}.pjbar.mo .pji:last-child{border-bottom:0}
 .mot{all:unset;cursor:pointer;flex:1;min-width:0;display:flex;flex-direction:column}.mot small{font-size:12px;color:var(--sub)}.mot:focus-visible{outline:2px solid var(--todo)}
 .pji .w.soon{color:var(--danger,#d64545);font-weight:600}
+.pjseg{display:flex;gap:4px}.pjseg .chip{min-height:36px;padding:4px 12px;font-size:14px}.pjseg .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wtt{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;font-size:13px}
+.wtt th{font-weight:600;color:var(--sub);padding:4px 0;text-align:center}
+.wtt th.today{color:var(--ink)}
+.wtt td{background:var(--panel);border-radius:8px;padding:6px 4px;text-align:center;vertical-align:middle;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25;height:2.6em}
+.wtt td.today{outline:1px solid var(--line);background:color-mix(in srgb,var(--sch) 14%,var(--panel))}
+.wtt td.nowp{background:var(--sch);color:#fff;font-weight:600}
+.wtt td.empty{background:none;color:var(--line)}
+.wtt th.pn{width:3.9em;text-align:left;font-size:12px}.wtt th.pn small{display:block;font-weight:400;font-size:11px}
+.ttnow{background:var(--panel);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px;line-height:1.6;border-left:5px solid var(--sch)}
 .wallmode .pjd,.wallmode .pjshade{display:none!important}
 </style>
 </head>
@@ -269,6 +279,7 @@ img[data-ph]:not([src]){background:var(--panel)}
  <span class="sp"></span>
  <button class="ghost" id="install" hidden>앱으로 설치</button>
  <button class="ghost" id="towall" data-act="wback" hidden>바탕화면 달력</button>
+ <button class="ghost" data-pj="opentt" id="ttbtn">시간표</button>
  <button class="ghost" data-pj="open" id="pjbtn">프로젝트</button>
  <button class="ghost" data-tab="set">설정</button>
 </header>
@@ -298,7 +309,7 @@ img[data-ph]:not([src]){background:var(--panel)}
   </div>
  </div>
 </div>
-<aside class="pjd" id="pjd" aria-label="프로젝트"><div class="pjh"><h2>기한 모음</h2><button class="ghost" data-pj="new">+ 프로젝트</button><button class="icon" data-pj="close" aria-label="프로젝트 닫기">✕</button></div><div id="pjlist"></div></aside>
+<aside class="pjd" id="pjd" aria-label="프로젝트"><div class="pjh"><div class="seg pjseg" role="tablist"><button class="chip" data-pj="tab" data-t="due" role="tab">기한 모음</button><button class="chip" data-pj="tab" data-t="tt" role="tab">시간표</button></div><span style="flex:1"></span><button class="ghost" data-pj="new" id="pjnew">+ 프로젝트</button><button class="icon" data-pj="close" aria-label="프로젝트 닫기">✕</button></div><div id="pjlist"></div></aside>
 <div class="pjshade" id="pjshade" data-pj="close"></div>
 <div class="sheet" id="sheet"><div class="panel" id="panel" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast"><span id="toastT"></span><button id="toastB" hidden>되돌리기</button></div>
@@ -582,6 +593,9 @@ function pjRead(){
 }
 function renderPj(){
  const el=$('#pjlist');if(!el)return;
+ for(const b of document.querySelectorAll('.pjseg [data-t]')){const on=b.dataset.t===pjTab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)}
+ const nb=$('#pjnew');if(nb)nb.hidden=pjTab!=='due'||!!pjEdit||!!moEdit;
+ if(pjTab==='tt'){el.innerHTML=ttSide();return}
  if(moEdit){el.innerHTML=moForm();return}
  if(pjEdit){el.innerHTML=pjForm();return}
  const l=pjs().slice().sort((a,b)=>(!!a.done-!!b.done)||(a.end||'9').localeCompare(b.end||'9'));
@@ -590,11 +604,13 @@ function renderPj(){
 function pjClick(b){
  const a=b.dataset.pj,id=b.dataset.id;
  if(a.startsWith('mo')&&moClick(a,b))return;
- if(a==='open'){pjDrawer();return}
- if(a==='goto'){pjEdit=null;pjOpen[id]=true;pjDrawer(true);return}
+ if(a==='tab'){pjTabSet(b.dataset.t);renderPj();return}
+ if(a==='opentt'){const d=$('#pjd');if(d.classList.contains('open')&&pjTab==='tt'){pjDrawer(false);return}pjTabSet('tt');pjDrawer(true);return}
+ if(a==='open'){const d=$('#pjd');if(d.classList.contains('open')&&pjTab==='due'){pjDrawer(false);return}pjTabSet('due');pjDrawer(true);return}
+ if(a==='goto'){pjTabSet('due');pjEdit=null;pjOpen[id]=true;pjDrawer(true);return}
  if(a==='close'){pjDrawer(false);return}
  if(a==='tog'){pjOpen[id]=!pjOpen[id];renderPj();return}
- if(a==='new'){moEdit=null;pjEdit={isNew:true,id:uidGen(),name:'',end:'',note:'',done:false,items:[{id:uidGen(),title:'',due:'',done:false}]};pjDelArm=false;pjDrawer(true);renderPj();$('#pj-name')?.focus();return}
+ if(a==='new'){pjTabSet('due');moEdit=null;pjEdit={isNew:true,id:uidGen(),name:'',end:'',note:'',done:false,items:[{id:uidGen(),title:'',due:'',done:false}]};pjDelArm=false;pjDrawer(true);renderPj();$('#pj-name')?.focus();return}
  if(a==='edit'){const pj=pjs().find(x=>x.id===id);if(!pj)return;moEdit=null;pjEdit={...JSON.parse(JSON.stringify(pj)),items:(pj.items||[]).map(i=>({...i}))};if(!pjEdit.items.length)pjEdit.items.push({id:uidGen(),title:'',due:'',done:false});pjDelArm=false;renderPj();return}
  if(a==='iadd'){pjRead();pjEdit.items.push({id:uidGen(),title:'',due:'',done:false});renderPj();document.querySelector(`[data-pjt="${pjEdit.items.length-1}"]`)?.focus();return}
  if(a==='irm'){pjRead();pjEdit.items.splice(+b.dataset.n,1);renderPj();return}
@@ -619,6 +635,31 @@ function pjDueHtml(k){
  if(!out.length)return '';
  return `<div class="sec" style="--c:var(--sch)"><h2>프로젝트 기한 <span>${out.length}</span></h2><div class="list">${out.map(x=>`<div class="row ${x.done?'done':''}"><div class="main"><div class="t">${esc(x.t)}</div><div class="d"><button class="chip" style="min-height:0;padding:2px 8px;font-size:13px" data-pj="goto" data-id="${esc(x.p.id)}">${esc(x.p.name)}</button></div></div></div>`).join('')}</div></div>`;
 }
+
+/* ---------- 옆 창 시간표 ---------- */
+let pjTab=store.get('lifelog.pjtab','due')==='tt'?'tt':'due';
+function ttSide(){
+ const t=ttOf();
+ if(!t)return '<div class="empty">아직 시간표가 없어요.</div><div class="btns"><button class="pri" data-act="tt">시간표 만들기</button></div>';
+ const td=new Date(),wd=td.getDay(),now=nowT(),W=['월','화','수','목','금'];
+ let h='';
+ if(wd>=1&&wd<=5&&!t.off){
+  const cur=t.p.findIndex(p=>p[0]&&p[1]&&now>=p[0]&&now<p[1]),nx=t.p.findIndex(p=>p[0]&&now<p[0]);
+  const sub=i=>String(t.c?.[wd+'-'+(i+1)]||'').trim();
+  const parts=[];
+  if(cur>=0)parts.push(`지금 <b>${cur+1}교시${sub(cur)?' '+esc(sub(cur)):''}</b> · ${esc(t.p[cur][1])}에 끝나요`);
+  else if(nx>=0)parts.push('쉬는 시간');
+  if(nx>=0)parts.push(`다음 <b>${nx+1}교시${sub(nx)?' '+esc(sub(nx)):''}</b> · ${esc(t.p[nx][0])} 시작`);
+  if(!parts.length)parts.push('오늘 수업이 끝났어요');
+  h+=`<div class="ttnow">${parts.join('<br>')}</div>`;
+ }
+ h+=`<table class="wtt"><thead><tr><th class="pn"></th>${W.map((w,i)=>`<th class="${wd===i+1?'today':''}">${w}</th>`).join('')}</tr></thead><tbody>`;
+ h+=t.p.map((p,i)=>`<tr><th class="pn num">${i+1}교시<small>${esc(p[0]||'')}</small><small>~${esc(p[1]||'')}</small></th>${[1,2,3,4,5].map(w=>{const v=String(t.c?.[w+'-'+(i+1)]||'').trim(),isNow=w===wd&&p[0]&&p[1]&&now>=p[0]&&now<p[1];return `<td class="${v?'':'empty'} ${w===wd?'today':''} ${isNow&&v?'nowp':''}">${v?esc(v):'·'}</td>`}).join('')}</tr>`).join('');
+ h+='</tbody></table>';
+ if(t.off)h+='<p class="pnote">방학이라 하루 화면에서는 시간표를 숨겨 두었어요.</p>';
+ return h+'<div class="btns"><button class="ghost" data-act="tt">시간표 고치기</button></div>';
+}
+function pjTabSet(t){pjTab=t==='tt'?'tt':'due';store.set('lifelog.pjtab',pjTab)}
 
 /* ---------- 매달 할 일 ---------- */
 let moEdit=null,moDelArm=false;
@@ -647,7 +688,7 @@ function moForm(){
 }
 function moClick(a,b){
  const id=b.dataset.id;
- if(a==='monew'){pjEdit=null;moEdit={isNew:true,id:uidGen(),title:'',day:String(new Date().getDate()),warn:7,note:''};moDelArm=false;pjDrawer(true);renderPj();$('#mo-title')?.focus();return true}
+ if(a==='monew'){pjTabSet('due');pjEdit=null;moEdit={isNew:true,id:uidGen(),title:'',day:String(new Date().getDate()),warn:7,note:''};moDelArm=false;pjDrawer(true);renderPj();$('#mo-title')?.focus();return true}
  if(a==='moedit'){const mo=mos().find(x=>x.id===id);if(!mo)return true;pjEdit=null;moEdit=JSON.parse(JSON.stringify(mo));moDelArm=false;pjDrawer(true);renderPj();return true}
  if(a==='mocancel'){moEdit=null;moDelArm=false;renderPj();return true}
  if(a==='mosave'){
@@ -1288,7 +1329,7 @@ function ttAction(a){
  if(!TT)return;readTT();
  if(a==='ttadd'){const l=TT.p[TT.p.length-1]||['08:50','08:50'];const s=addMin(l[1],10);TT.p.push([s,addMin(s,45)]);renderTT();return}
  if(a==='ttdel'){const n=TT.p.length;if(n<2)return;TT.p.pop();for(const w of [1,2,3,4,5])delete TT.c[w+'-'+n];renderTT();return}
- if(a==='ttsave'){const v=JSON.parse(JSON.stringify(TT));mutatePrefs(p=>{p.tt=v;return p});TT=null;closeSheet();renderAll();if(document.body.dataset.view==='set')renderSet();toast('시간표를 저장했어요.');return}
+ if(a==='ttsave'){const v=JSON.parse(JSON.stringify(TT));mutatePrefs(p=>{p.tt=v;return p});TT=null;closeSheet();renderAll();renderPj();if(document.body.dataset.view==='set')renderSet();toast('시간표를 저장했어요.');return}
 }
 
 /* ---------- school tab ---------- */
@@ -1608,6 +1649,7 @@ function start(){
 renderAll();
 start();
 if(!WALL&&store.get('lifelog.pjopen',false)&&innerWidth>=1200)pjDrawer(true);
+if(!WALL)setInterval(()=>{if(pjTab==='tt'&&$('#pjd')?.classList.contains('open'))renderPj()},60000);
 }
 </script>
 </body>
