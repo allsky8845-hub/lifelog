@@ -50,7 +50,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - 연결·로그인: `DEF_CFG`, `start()`, `mutatePrefs(fn)`(서버 값을 다시 읽어 fn을 적용한 뒤 저장)
 - 하루 화면: `renderDay()`, 기록 종류 `KINDS`, 여러 날 일정 `saveSeries` / `delSeries`
 - 달력·통계·검색: `renderCal()`, `renderStats()`, `renderSearch()`
-- 시간표: `TTD`(기본 교시 시간), `ttOf()`, `ttDay()`, `ttHtml()`(하루 화면), `ttSide()`(옆 창), 편집기 `openTT()` / `renderTT()`
+- 시간표: `TTD`(기본 교시 시간), `ttOf()`, `ttDay()`, `ttGrid()`(월~금 표), `ttHtml()`(하루 화면), `ttSide()`(옆 창), 편집기 `openTT()` / `renderTT()`
 - 프로젝트·매달 할 일: `renderPj()`, `pjClick()`, `moClick()`
 - 학교 탭: `renderSchool()`, `renderSchSheet()`
 - 바탕화면 모드: `WALL`, `WKEY`, `renderWall()`
@@ -74,7 +74,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 ## 5. 실행·배포
 
 - 로컬에서 보기: 저장소 폴더에서 `python3 -m http.server 8000` 후 `http://localhost:8000/` (빌드 없음). 실제 Supabase에 붙으니 조심하세요.
-- 테스트: `npm install` (처음 한 번) → `npm test`. 15개가 모두 "통과"여야 해요.
+- 테스트: `npm install` (처음 한 번) → `npm test`. 16개가 모두 "통과"여야 해요.
 - 배포: main에 반영되면 GitHub Pages가 자동으로 배포해요(Actions의 "pages build and deployment", 보통 1분 안팎). 주소: https://allsky8845-hub.github.io/lifelog/
 - 배포 확인: `gh api "repos/allsky8845-hub/lifelog/actions/runs?per_page=1"`에서 최신 커밋이 success인지 봐요. 휴대폰·PC는 새로고침이 필요할 수 있어요(서비스 워커).
 - DB 변경: `db/`에 새 SQL을 올린 뒤, 사용자가 Supabase → SQL Editor에서 그 파일을 실행해요. 실행했는지 이 문서에 적어요.
@@ -101,8 +101,10 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - 옆 창 시간표(교시별 시간, 지금/다음 교시), 사용자 시간표 입력 완료
 - GitHub를 유일한 원본으로 정리: 테스트·SQL을 저장소로 옮김, HANDOFF/AGENTS/CLAUDE, PR 테스트 자동 실행 (2026-12-14)
 
+- 하루 화면 시간표도 사용자가 보낸 사진처럼 월~금 전체 표(교시별 시간 포함)로 표시 (2026-12-14)
+
 ### 진행 중
-- 시간표를 사용자가 보낸 사진처럼 하루 화면에서도 월~금 전체 표로 보이게 하기
+- 없음
 
 ### 다음 할 일
 - 사용자가 Lively에 새 바탕화면 주소(열쇠 주소)를 넣었는지 확인

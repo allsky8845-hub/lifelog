@@ -31,9 +31,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  await sleep(80);
  click(d.querySelector('[data-tab="set"]'));await sleep(10);
- $('#imp-text').value=fs.readFileSync('/mnt/project-files/apps/lifelog-v2/imports/chatgpt-workouts.json','utf8');
+ $('#imp-text').value=fs.readFileSync(require('path').join(__dirname,'fixtures','sample-import.json'),'utf8');
  click($('[data-act="set-imp"]'));await sleep(300);
  console.log($('#imp-status').textContent);
- console.log(Object.keys(DB.days),DB.days['2026-12-08']?.entries.length,Object.keys(DB.prefs?.data?.ex||{}).length);
+ console.log(Object.keys(DB.days),DB.days['2026-01-05']?.entries.length,Object.keys(DB.prefs?.data?.ex||{}).length);
  console.log('errors',errs);process.exit(0);
 })();
