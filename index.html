@@ -130,8 +130,11 @@ td.r,th.r{text-align:right}
 .types button{border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:44px;font-weight:600;font-size:15px}
 .types button.on{color:var(--on);border-color:transparent}
 .fl{font-size:14px;color:var(--sub);margin:14px 0 6px;display:block}
-.setrow{display:grid;grid-template-columns:2.2em minmax(0,1fr) minmax(0,1fr) 40px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.setrow{display:grid;grid-template-columns:3.6em minmax(0,1fr) minmax(0,1fr) 40px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
 .setrow .no{color:var(--sub);font-size:14px}
+.sdone{border:1px solid var(--line);background:var(--bg);color:var(--sub);border-radius:10px;min-height:40px;padding:0 4px;font-size:13px;line-height:1.15}
+.sdone.on{background:var(--fit);border-color:var(--fit);color:#fff;font-weight:600}
+.stime{grid-column:1/-1;font-size:12px;color:var(--sub);margin-top:-2px}
 .step{display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .step button{border:0;background:var(--panel);height:44px;font-size:20px}
 .step input{border:0;background:none;text-align:center;width:100%;height:44px;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
@@ -330,6 +333,9 @@ const pad=n=>String(n).padStart(2,'0');
 const ds=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
 const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+// 세트 시각: ms → 19:05:10, 간격: ms → 1분 52초
+const clockS=ms=>{const d=new Date(+ms);return pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())};
+const durTxt=ms=>{let x=Math.max(0,Math.round(ms/1000));const h=Math.floor(x/3600),m=Math.floor(x%3600/60),sec=x%60;return h?h+'시간 '+m+'분':m?m+'분 '+sec+'초':sec+'초'};
 const won=n=>(Math.round(+n||0)).toLocaleString('ko-KR')+'원';
 const short=n=>n>=10000?(Math.round(n/1000)/10).toString().replace(/\.0$/,'')+'만':n.toLocaleString('ko-KR');
 const uidGen=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -883,8 +889,10 @@ function renderSheet(){
 function renderSheetLists(){if(!F)return;if(F.t==='fit'&&!F.name)renderExChips();if(F.t==='food')renderFood();if(F.t==='spend')renderMemoChips()}
 function setsHtml(){
  if(F.kind==='c')return `<div class="setrow" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${stepper('c-min',F.min,'시간','분')}${stepper('c-km',F.km,'거리','km')}</div>`;
- let h=F.sets.map((s,i)=>`<div class="setrow"><span class="no">${i+1}세트</span>${F.kind==='b'?'<span></span>':stepper('w-'+i,s.w,(i+1)+'세트 무게','kg')}${stepper('r-'+i,s.r,(i+1)+'세트 횟수','회')}<button class="x" data-dels="${i}" aria-label="${i+1}세트 지우기">✕</button></div>`).join('');
- h+=`<div class="chips"><button class="chip" data-act="addset">+ 세트 추가 (같은 값)</button>${F.sets.length>1?'':''}</div>`;
+ let pt=0;
+ let h=F.sets.map((s,i)=>{let info='';if(s.t){info=`<div class="stime">${clockS(s.t)}에 마침${pt?` · 앞 세트와 ${durTxt(s.t-pt)} 간격`:''}</div>`;pt=s.t}
+  return `<div class="setrow"><button type="button" class="sdone${s.t?' on':''}" data-sdone="${i}" aria-pressed="${s.t?'true':'false'}" aria-label="${i+1}세트 ${s.t?'마친 시각 지우기':'마침'}">${s.t?'✓ ':''}${i+1}세트</button>${F.kind==='b'?'<span></span>':stepper('w-'+i,s.w,(i+1)+'세트 무게','kg')}${stepper('r-'+i,s.r,(i+1)+'세트 횟수','회')}<button class="x" data-dels="${i}" aria-label="${i+1}세트 지우기">✕</button>${info}</div>`}).join('');
+ h+=`<div class="chips"><button class="chip" data-act="addset">+ 세트 추가 (같은 값)</button></div><div class="place">세트를 마칠 때마다 세트 번호를 누르면 그 시각이 기록되고 바로 저장돼요. 세트 사이 간격도 같이 남아요.</div>`;
  return h;
 }
 // 종목을 마지막으로 한 날 (저장한 운동 날짜, 예전 기록은 저장한 시각의 날짜)
@@ -938,7 +946,7 @@ function readCommon(){
  if($('#f-amt'))F.amt=num(v('#f-amt'));
  if($('#f-memo'))F.memo=v('#f-memo');
  if($('#f-bw'))F.bw=num(v('#f-bw'));
- if(F.t==='fit'){if(F.kind==='c'){F.min=num(v('#c-min'));F.km=num(v('#c-km'))}else F.sets=F.sets.map((s,i)=>({w:F.kind==='b'?0:num(v('#w-'+i)??s.w),r:num(v('#r-'+i)??s.r)}))}
+ if(F.t==='fit'){if(F.kind==='c'){F.min=num(v('#c-min'));F.km=num(v('#c-km'))}else F.sets=F.sets.map((s,i)=>{const o={w:F.kind==='b'?0:num(v('#w-'+i)??s.w),r:num(v('#r-'+i)??s.r)};if(s.t)o.t=+s.t;return o})}
 }
 function save(){
  if(F.uploading){toast('사진을 올리는 중이에요. 잠시만 기다려 주세요.');return}
@@ -961,16 +969,30 @@ function save(){
  const nser=t==='todo'?saveSeries(e):0;
  if(!nser){if(F.origDate&&F.origDate!==e.date)change({date:F.origDate,del:e.id});
  change({date:e.date,put:e})}
- learn(e,bw);
+ learn(e,bw,F.learned&&F.learned===e.name);
  if(F.isNew&&t==='fit'){toast(e.name+' 저장했어요. 다음 종목을 골라요.');const d=F.date;F={...blank('fit',d),isNew:true,place:F.place,timeEdited:false};renderSheet()}
  else{toast(nser>1?nser+'일 일정으로 저장했어요.':F.isNew?'저장했어요.':'고쳤어요.');closeSheet()}
  if(e.date!==sel&&!F){sel=e.date;subscribe();renderAll()}
 }
+// 세트를 마칠 때 바로 저장: 시트를 닫지 않고 지금 운동을 기록해 둬요
+function liveSaveFit(){
+ if(!F||F.t!=='fit'||!F.name||F.kind==='c'||!sb||!uid||WKEY)return;
+ if(!/^\d{4}-\d\d-\d\d$/.test(F.date||''))F.date=sel;
+ if(!F.id)F.id=uidGen();
+ const first=F.sets.map(s=>+s.t||0).filter(Boolean).sort((a,b)=>a-b)[0];
+ if(F.isNew&&!F.timeEdited&&first){F.time=clockS(first).slice(0,5);F.timeEdited=true;if($('#f-time'))$('#f-time').value=F.time}
+ const e={id:F.id,t:'fit',date:F.date,time:fixT(F.time)||'',ts:Date.now(),note:(F.note||'').trim(),photos:(F.photos||[]).slice(),place:clean(F.place),name:F.name,kind:F.kind,sets:F.sets.map(s=>({...s}))};
+ if(F.origDate&&F.origDate!==e.date)change({date:F.origDate,del:e.id});
+ F.origDate=e.date;
+ change({date:e.date,put:e});
+ if(F.isNew&&F.learned!==e.name){learn(e,0);F.learned=e.name}
+ F.live=true;
+}
 function clean(p){const o={};if(p?.name)o.name=p.name;if(p?.lat!=null&&isFinite(p.lat)){o.lat=+p.lat;o.lng=+p.lng}return o}
-function learn(e,bw){
+function learn(e,bw,again){
  mutatePrefs(p=>{
   if(bw)p.bw=bw;
-  if(e.t==='fit'){const o=p.ex[e.name]||{n:0};p.ex[e.name]={kind:e.kind,n:(+o.n||0)+1,at:e.ts,d:e.date,last:e.kind==='c'?{min:e.min,km:e.km}:e.sets}}
+  if(e.t==='fit'){const o=p.ex[e.name]||{n:0};p.ex[e.name]={kind:e.kind,n:again?(+o.n||1):(+o.n||0)+1,at:e.ts,d:e.date,last:e.kind==='c'?{min:e.min,km:e.km}:(e.sets||[]).map(s=>({w:s.w,r:s.r}))}}
   if(e.t==='food')for(const it of e.items)p.foods[it]={n:(+(p.foods[it]?.n??p.foods[it])||0)+1};
   if(e.t==='spend'&&e.memo){const o=p.memos[e.memo]||{};p.memos[e.memo]={cat:e.cat,amt:e.amt,n:(+o.n||0)+1}}
   if(e.place?.name){const o=p.places[e.place.name],n={n:(+(o?.n??o)||0)+1};if(e.place.lat!=null){n.lat=e.place.lat;n.lng=e.place.lng}else if(o?.lat!=null){n.lat=o.lat;n.lng=o.lng}p.places[e.place.name]=n}
@@ -1076,8 +1098,9 @@ document.addEventListener('click',ev=>{
  if(a==='rename'){readCommon();F.name='';F.exq='';renderSheet();$('#exq')?.focus();return}
  if(ds_.kind){readCommon();F.kind=ds_.kind;if(F.kind!=='c'&&!F.sets.length)F.sets=[{w:F.kind==='b'?0:20,r:10}];renderSheet();return}
  if(ds_.st){readCommon();const id=ds_.st,inp=$('#'+CSS.escape(id));const stepv=id.startsWith('w-')?2.5:id==='c-min'?5:id==='c-km'?.5:1;const nv=Math.max(0,r1(num(inp.value)+stepv*+ds_.d));inp.value=nv;readCommon();return}
- if(a==='addset'){readCommon();const l=F.sets[F.sets.length-1]||{w:F.kind==='b'?0:20,r:10};F.sets.push({...l});$('#sets').innerHTML=setsHtml();return}
- if(ds_.dels!=null){readCommon();F.sets.splice(+ds_.dels,1);$('#sets').innerHTML=setsHtml();return}
+ if(a==='addset'){readCommon();const l=F.sets[F.sets.length-1]||{w:F.kind==='b'?0:20,r:10};F.sets.push({w:l.w,r:l.r});$('#sets').innerHTML=setsHtml();return}
+ if(ds_.dels!=null){readCommon();F.sets.splice(+ds_.dels,1);if(F.live)liveSaveFit();$('#sets').innerHTML=setsHtml();return}
+ if(ds_.sdone!=null){readCommon();const s=F.sets[+ds_.sdone];if(!s)return;if(s.t)delete s.t;else s.t=Date.now();liveSaveFit();$('#sets').innerHTML=setsHtml();return}
  if(ds_.meal){readCommon();F.meal=ds_.meal;for(const b of document.querySelectorAll('[data-meal]'))b.classList.toggle('on',b.dataset.meal===F.meal);return}
  if(ds_.food){F.items.push(ds_.food);renderFood();return}
  if(ds_.delitem!=null){F.items.splice(+ds_.delitem,1);renderFood();return}
@@ -1237,6 +1260,9 @@ function renderSet(){
   <h2>기록 가져오기</h2><p>예전 하루 기록 페이지에서 내보낸 내용을 붙여 넣거나 파일을 골라 주세요. 같은 기록은 한 번만 들어가요.</p>
   <textarea class="inp" id="imp-text" placeholder="내보낸 내용을 여기에 붙여 넣기" autocomplete="off" spellcheck="false"></textarea>
   <div class="btns"><button class="pri" data-act="set-imp">붙여 넣은 내용 가져오기</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">파일 고르기<input type="file" id="imp-file" accept=".json,application/json,text/plain" hidden></label></div><p id="imp-status" aria-live="polite"></p>
+  <h2>운동 기록 내보내기</h2><p>고른 기간의 운동을 글로 만들어요. AI에 붙여 넣고 분석을 부탁할 때 써요. 날짜, 종목, 무게, 횟수, 세트 수와 세트를 마친 시각, 세트 사이 간격이 들어가요.</p>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div><label class="fl" for="xp-from">시작 날짜</label><input class="inp" type="date" id="xp-from" value="${esc(fitxFrom||ds(new Date(Date.now()-29*864e5)))}"></div><div><label class="fl" for="xp-to">끝 날짜</label><input class="inp" type="date" id="xp-to" value="${esc(fitxTo||ds(new Date()))}"></div></div>
+  <div class="btns"><button class="pri" data-act="set-fitx">글로 만들기</button><button class="ghost" data-act="set-fitcopy"${fitxText?'':' hidden'}>복사하기</button></div><div id="fitxbox">${fitxText?`<textarea class="inp" id="fitx-text" readonly style="min-height:220px;font-size:13px">${esc(fitxText)}</textarea>`:''}</div>
   <h2>백업</h2><p>모든 기록을 파일 하나로 받아요. 사진은 Supabase에 그대로 남아 있어요.</p><div class="btns"><button class="ghost" data-act="set-exp">전체 백업 받기</button></div>`;
  }
  $('#v-set').innerHTML=h+'</div>';
@@ -1271,6 +1297,8 @@ async function setAction(a,el){
  if(a==='set-bw'){const v=num($('#set-bw').value);if(!(v>0&&v<400)){toast('몸무게를 확인해 주세요.');return}mutatePrefs(p=>{p.bw=v;return p});toast('몸무게를 저장했어요.');return}
  if(a==='set-imp'){importText($('#imp-text').value);return}
  if(a==='set-exp'){exportAll();return}
+ if(a==='set-fitx'){fitExport();return}
+ if(a==='set-fitcopy'){if(fitxText)copyText(fitxText,'#fitxbox');return}
 }
 function mergePrefs(p,inc){
  for(const k of ['foods','memos','places'])for(const [n,v] of Object.entries(inc[k]||{})){const o=p[k][n];if(!o||(+(v?.n??v)||0)>(+(o?.n??o)||0))p[k][n]=v}
@@ -1297,6 +1325,56 @@ async function importText(t){
   say(`${list.length}일, 기록 ${n}개를 가져왔어요.${ph?` 사진 ${ph}장도 옮겼어요.`:''}${fail?` 사진 ${fail}장은 옮기지 못했어요.`:''}`);
   const ta=$('#imp-text');if(ta)ta.value='';
  }finally{importing=false}
+}
+/* ---------- 운동 기록 글로 내보내기 (AI 분석용) ---------- */
+let fitxText='',fitxFrom='',fitxTo='';
+function fitText(from,to,o,bw){
+ const W='일월화수목금토',L=[];
+ const firstT=e=>Math.min(...(e.sets||[]).map(s=>+s.t||Infinity));
+ const lastT=e=>Math.max(0,...(e.sets||[]).map(s=>+s.t||0));
+ const dates=Object.keys(o).filter(d=>d>=from&&d<=to).sort();
+ let nd=0,ne=0;const body=[];
+ for(const d of dates){
+  const ex=(o[d]?.entries||[]).filter(e=>e.t==='fit'&&e.name);if(!ex.length)continue;
+  ex.sort((a,b)=>{const fa=firstT(a),fb=firstT(b);if(fa!==fb)return fa-fb;return String(a.time||'').localeCompare(String(b.time||''))||((+a.ts||0)-(+b.ts||0))});
+  nd++;body.push('',`[${d} (${W[pd(d).getDay()]})]`);
+  let prevEnd=0;
+  for(const e of ex){ne++;
+   const at=e.time?` (시작 ${e.time})`:'';
+   if(e.kind==='c'){body.push(`- ${e.name}${at}: ${+e.min||0}분${+e.km?` · ${+e.km}km`:''}`)}
+   else{
+    const sets=Array.isArray(e.sets)?e.sets:[],reps=sets.reduce((a,x)=>a+(+x.r||0),0),vol=sets.reduce((a,x)=>a+(+x.w||0)*(+x.r||0),0);
+    const ft=firstT(e);
+    let head=`- ${e.name}${at}: ${sets.length}세트, 총 ${reps}회${e.kind==='b'?'':`, 총 볼륨 ${Math.round(vol*10)/10}kg`}`;
+    if(prevEnd&&isFinite(ft)&&ft>prevEnd)head+=` (앞 종목을 마치고 ${durTxt(ft-prevEnd)} 뒤 시작)`;
+    body.push(head);
+    let pt=0;
+    sets.forEach((x,i)=>{let l=`  ${i+1}세트 ${e.kind==='b'?'맨몸':(+x.w||0)+'kg'} × ${+x.r||0}회`;if(x.t){l+=` · ${clockS(x.t)} 마침`;if(pt)l+=` · 앞 세트와 ${durTxt(x.t-pt)} 간격`;pt=+x.t}body.push(l)});
+    const lt=lastT(e);if(lt)prevEnd=lt;
+   }
+   if(e.note)body.push(`  메모: ${String(e.note).replace(/\s+/g,' ')}`);
+  }
+ }
+ L.push(`운동 기록 ${from} ~ ${to}`);
+ L.push(nd?`운동한 날 ${nd}일, 기록한 종목 ${ne}개`:'이 기간에는 운동 기록이 없어요.');
+ if(bw>0)L.push(`최근 몸무게 ${bw}kg`);
+ if(nd)L.push('세트 줄은 "무게 × 횟수 · 세트를 마친 시각 · 앞 세트와 간격" 순서예요. 간격은 앞 세트를 마친 시각부터 이 세트를 마친 시각까지라서 쉬는 시간과 세트를 하는 시간이 함께 들어가요. 시각이 없는 세트는 마친 시각을 기록하지 않은 세트예요.');
+ return L.concat(body).join('\n');
+}
+async function fitExport(){
+ const f=$('#xp-from')?.value,t=$('#xp-to')?.value;
+ if(!/^\d{4}-\d\d-\d\d$/.test(f||'')||!/^\d{4}-\d\d-\d\d$/.test(t||'')){toast('시작 날짜와 끝 날짜를 골라 주세요.');return}
+ const [from,to]=f<=t?[f,t]:[t,f];
+ if(!sb||!uid){toast('로그인해야 내보낼 수 있어요.');return}
+ toast('운동 기록을 모으는 중이에요…');
+ try{
+  const o=await fetchAll();for(const k of Object.keys(days))o[k]=days[k];
+  fitxFrom=from;fitxTo=to;fitxText=fitText(from,to,o,+prefs.bw||0);
+  const box=$('#fitxbox');if(box)box.innerHTML=`<textarea class="inp" id="fitx-text" readonly style="min-height:220px;font-size:13px"></textarea>`;
+  const ta=$('#fitx-text');if(ta)ta.value=fitxText;
+  const cb=$('[data-act="set-fitcopy"]');if(cb)cb.hidden=false;
+  copyText(fitxText,'#fitxbox');
+ }catch(e){toast('운동 기록을 불러오지 못했어요.')}
 }
 async function exportAll(){
  if(!uid)return;toast('백업 파일을 만드는 중이에요…');
