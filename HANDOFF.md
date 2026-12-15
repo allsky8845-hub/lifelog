@@ -1,6 +1,6 @@
 # HANDOFF
 
-마지막 갱신: 2026-12-14 (Claude)
+마지막 갱신: 2026-12-15 (Claude)
 
 이 문서는 Claude와 ChatGPT Codex가 번갈아 이 앱을 고칠 때 이어받는 문서예요. 작업 전에 읽고, 작업 후에 "진행 상황"과 바뀐 결정을 고쳐 주세요. 작업 규칙은 `AGENTS.md`/`CLAUDE.md`에 있어요.
 
@@ -9,7 +9,7 @@
 선생님 한 사람이 혼자 쓰는 개인 기록 앱 "하루 기록"이에요. PC(크롬, 바탕화면 Lively)와 휴대폰에서 같은 기록을 봐요.
 
 - 하루 기록: 할 일, 운동, 음식, 소비, 메모. 여러 날 일정(시작일~끝일), 시간은 24시간제로 직접 입력(19:00, 1900, 7 모두 가능).
-- 운동: 최근 종목을 누르면 지난 무게·횟수가 채워져요(입력을 줄이는 게 가장 중요한 요구). 열량 기록은 사용자가 빼 달라고 해서 없앴어요.
+- 운동: 최근 종목을 누르면 지난 무게·횟수가 채워져요(입력을 줄이는 게 가장 중요한 요구). 지난번 운동한 날의 종목은 연한 색으로 칠해져서 찾기 쉬워요. 열량 기록은 사용자가 빼 달라고 해서 없앴어요.
 - 사진, 위치(장소 이름 또는 폰 위치), 달력, 검색, 월간 통계.
 - 학교 탭: 출결·특이사항·학교 일정. 켜고 끌 수 있고, 켜 두면 하루 화면과 달력에도 보여요.
 - 시간표: 교시별 시간과 월~금 수업. 위쪽 "시간표" 버튼으로 옆 창에서 보고, 지금/다음 교시가 표시돼요.
@@ -48,7 +48,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 
 `index.html` 안에서 찾을 곳(함수 이름으로 검색하세요):
 - 연결·로그인: `DEF_CFG`, `start()`, `mutatePrefs(fn)`(서버 값을 다시 읽어 fn을 적용한 뒤 저장)
-- 하루 화면: `renderDay()`, 기록 종류 `KINDS`, 여러 날 일정 `saveSeries` / `delSeries`
+- 하루 화면: `renderDay()`, 기록 종류 `KINDS`, 운동 종목 칩 `renderExChips()`·`exPrevDay()`, 여러 날 일정 `saveSeries` / `delSeries`
 - 달력·통계·검색: `renderCal()`, `renderStats()`, `renderSearch()`
 - 시간표: `TTD`(기본 교시 시간), `ttOf()`, `ttDay()`, `ttGrid()`(월~금 표), `ttHtml()`(하루 화면), `ttSide()`(옆 창), 편집기 `openTT()` / `renderTT()`
 - 프로젝트·매달 할 일: `renderPj()`, `pjClick()`, `moClick()`
@@ -66,7 +66,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
   - 기본 키 (user_id, date). entries 항목은 `id`, `t`(종류: todo, fit, food, spend, sch 등), 시간, 내용 등을 가져요. 여러 날 일정은 날마다 복사본을 두고 `grp`, `from`, `to`로 묶어요.
 - `public.prefs` — 사용자 설정 한 행
   - `user_id uuid` 기본 키, `data jsonb`, `updated_at`
-  - data 주요 키: `ex`(운동 목록), `foods`, `places`, `memos`, `bw`, `dayc`(날짜별 색), `wall`(바탕화면 꾸미기), `tt`(시간표: `{p:[[시작,끝],...], c:{'요일-교시':'과목'}, off}`; 요일 1=월…5=금), `projects`, `monthly`, `schOff`, `classes`, `students`
+  - data 주요 키: `ex`(운동 목록: 종목 이름 → `{kind, n, at, d, last}`, `d`는 마지막으로 한 운동 날짜, `at`은 저장 시각), `foods`, `places`, `memos`, `bw`, `dayc`(날짜별 색), `wall`(바탕화면 꾸미기), `tt`(시간표: `{p:[[시작,끝],...], c:{'요일-교시':'과목'}, off}`; 요일 1=월…5=금), `projects`, `monthly`, `schOff`, `classes`, `students`
 - `public.wall_keys` — 바탕화면 주소 열쇠 (user_id, key 32자 이상)
 - 함수 `wall_read(k, m)`, `wall_put(k, dayc, wall)` — security definer. 열쇠가 맞을 때만 그달 기록을 읽거나 색·꾸미기만 바꿔요. anon도 실행 가능.
 - Storage 버킷 `photos` — 비공개, 10MB, 자기 폴더(user_id/)만.
@@ -74,7 +74,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 ## 5. 실행·배포
 
 - 로컬에서 보기: 저장소 폴더에서 `python3 -m http.server 8000` 후 `http://localhost:8000/` (빌드 없음). 실제 Supabase에 붙으니 조심하세요.
-- 테스트: `npm install` (처음 한 번) → `npm test`. 16개가 모두 "통과"여야 해요.
+- 테스트: `npm install` (처음 한 번) → `npm test`. 17개가 모두 "통과"여야 해요.
 - 배포: main에 반영되면 GitHub Pages가 자동으로 배포해요(Actions의 "pages build and deployment", 보통 1분 안팎). 주소: https://allsky8845-hub.github.io/lifelog/
 - 배포 확인: `gh api "repos/allsky8845-hub/lifelog/actions/runs?per_page=1"`에서 최신 커밋이 success인지 봐요. 휴대폰·PC는 새로고침이 필요할 수 있어요(서비스 워커).
 - DB 변경: `db/`에 새 SQL을 올린 뒤, 사용자가 Supabase → SQL Editor에서 그 파일을 실행해요. 실행했는지 이 문서에 적어요.
@@ -102,6 +102,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - GitHub를 유일한 원본으로 정리: 테스트·SQL을 저장소로 옮김, HANDOFF/AGENTS/CLAUDE, PR 테스트 자동 실행 (2026-12-14)
 
 - 하루 화면 시간표도 사용자가 보낸 사진처럼 월~금 전체 표(교시별 시간 포함)로 표시 (2026-12-14)
+- 운동 입력: 지난번 운동한 날의 종목을 연한 색으로 표시 (2026-12-15)
 
 ### 진행 중
 - 없음
