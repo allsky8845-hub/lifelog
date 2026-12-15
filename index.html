@@ -101,6 +101,8 @@ h2{font-size:20px;margin:0 0 10px;font-weight:700}
 .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip.mute{color:var(--sub)}
 .chip small{color:var(--sub);margin-left:4px}
+.chip.prev{background:color-mix(in srgb,var(--fit) 14%,var(--bg));border-color:color-mix(in srgb,var(--fit) 40%,var(--line))}
+.exprev{font-size:13px;color:var(--sub);margin:-2px 0 6px}.exprev i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:color-mix(in srgb,var(--fit) 14%,var(--bg));border:1px solid color-mix(in srgb,var(--fit) 40%,var(--line))}
 .chip.on small{color:inherit;opacity:.8}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin:14px 0 24px}
 .fig1{background:var(--panel);border-radius:14px;padding:14px}
@@ -885,11 +887,21 @@ function setsHtml(){
  h+=`<div class="chips"><button class="chip" data-act="addset">+ 세트 추가 (같은 값)</button>${F.sets.length>1?'':''}</div>`;
  return h;
 }
+// 종목을 마지막으로 한 날 (저장한 운동 날짜, 예전 기록은 저장한 시각의 날짜)
+const exDay=n=>{const v=prefs.ex?.[n];return v?(v.d||(v.at?ds(new Date(+v.at)):'')):''};
+// 지난번 운동한 날: 고르는 날짜보다 앞선 날 중 가장 최근에 운동을 기록한 날 (YYYY-MM-DD)
+function exPrevDay(date){
+ let best='';
+ for(const n of Object.keys(prefs.ex||{})){const d=exDay(n);if(d&&d<(date||ds(new Date()))&&d>best)best=d}
+ return best;
+}
 function renderExChips(){
  const el=$('#exchips');if(!el)return;
  const q=(F.exq||'').trim();
  const list=exList().filter(x=>!q||x.name.toLowerCase().includes(q.toLowerCase())).slice(0,24);
- let h=list.map(x=>{const p=prefs.ex[x.name];const last=p?.last;let sub='';if(p&&Array.isArray(last)&&last.length)sub=(x.kind==='b'?'':last[0].w+'kg·')+last[0].r+'회';else if(p&&last&&last.min)sub=last.min+'분';return `<button class="chip" data-ex="${esc(x.name)}">${esc(x.name)}${sub?`<small>${esc(sub)}</small>`:''}</button>`}).join('');
+ const prev=exPrevDay(F.date),pd0=prev?pd(prev):null;
+ let h=prev?`<div class="exprev" style="flex-basis:100%"><i></i>연한 색은 지난번(${pd0.getMonth()+1}월 ${pd0.getDate()}일)에 한 운동이에요.</div>`:'';
+ h+=list.map(x=>{const p=prefs.ex[x.name];const last=p?.last;let sub='';if(p&&Array.isArray(last)&&last.length)sub=(x.kind==='b'?'':last[0].w+'kg·')+last[0].r+'회';else if(p&&last&&last.min)sub=last.min+'분';return `<button class="chip${prev&&exDay(x.name)===prev?' prev':''}" data-ex="${esc(x.name)}">${esc(x.name)}${sub?`<small>${esc(sub)}</small>`:''}</button>`}).join('');
  if(q&&!exList().some(x=>x.name===q))h+=`<button class="chip on" data-ex="${esc(q)}">+ '${esc(q)}' 새 종목</button>`;
  el.innerHTML=h;
 }
@@ -958,7 +970,7 @@ function clean(p){const o={};if(p?.name)o.name=p.name;if(p?.lat!=null&&isFinite(
 function learn(e,bw){
  mutatePrefs(p=>{
   if(bw)p.bw=bw;
-  if(e.t==='fit'){const o=p.ex[e.name]||{n:0};p.ex[e.name]={kind:e.kind,n:(+o.n||0)+1,at:e.ts,last:e.kind==='c'?{min:e.min,km:e.km}:e.sets}}
+  if(e.t==='fit'){const o=p.ex[e.name]||{n:0};p.ex[e.name]={kind:e.kind,n:(+o.n||0)+1,at:e.ts,d:e.date,last:e.kind==='c'?{min:e.min,km:e.km}:e.sets}}
   if(e.t==='food')for(const it of e.items)p.foods[it]={n:(+(p.foods[it]?.n??p.foods[it])||0)+1};
   if(e.t==='spend'&&e.memo){const o=p.memos[e.memo]||{};p.memos[e.memo]={cat:e.cat,amt:e.amt,n:(+o.n||0)+1}}
   if(e.place?.name){const o=p.places[e.place.name],n={n:(+(o?.n??o)||0)+1};if(e.place.lat!=null){n.lat=e.place.lat;n.lng=e.place.lng}else if(o?.lat!=null){n.lat=o.lat;n.lng=o.lng}p.places[e.place.name]=n}
