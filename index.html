@@ -897,10 +897,13 @@ function setsHtml(){
 }
 // 종목을 마지막으로 한 날 (저장한 운동 날짜, 예전 기록은 저장한 시각의 날짜)
 const exDay=n=>{const v=prefs.ex?.[n];return v?(v.d||(v.at?ds(new Date(+v.at)):'')):''};
-// 지난번 운동한 날: 고르는 날짜보다 앞선 날 중 가장 최근에 운동을 기록한 날 (YYYY-MM-DD)
+// 웨이트 종목인지: 유산소(시간·거리로 적는 종목)와 스쿼시 같은 운동은 빼요
+const NOT_WEIGHT_RE=/스쿼시|러닝|런닝|달리기|조깅|걷기|산책|자전거|사이클|스피닝|수영|줄넘기|등산|하이킹|테니스|배드민턴|탁구|축구|농구|배구|야구|골프|요가|필라테스|유산소|스텝퍼|천국의\s*계단|로잉|댄스|복싱/;
+const isWeightEx=n=>{const v=prefs.ex?.[n];const kind=v?.kind||DEF_EX.find(x=>x[0]===n)?.[1]||'w';return kind!=='c'&&!NOT_WEIGHT_RE.test(n)};
+// 지난번 웨이트 한 날: 고르는 날짜보다 앞선 날 중 가장 최근에 웨이트 종목을 기록한 날 (YYYY-MM-DD)
 function exPrevDay(date){
  let best='';
- for(const n of Object.keys(prefs.ex||{})){const d=exDay(n);if(d&&d<(date||ds(new Date()))&&d>best)best=d}
+ for(const n of Object.keys(prefs.ex||{})){if(!isWeightEx(n))continue;const d=exDay(n);if(d&&d<(date||ds(new Date()))&&d>best)best=d}
  return best;
 }
 function renderExChips(){
@@ -908,8 +911,8 @@ function renderExChips(){
  const q=(F.exq||'').trim();
  const list=exList().filter(x=>!q||x.name.toLowerCase().includes(q.toLowerCase())).slice(0,24);
  const prev=exPrevDay(F.date),pd0=prev?pd(prev):null;
- let h=prev?`<div class="exprev" style="flex-basis:100%"><i></i>연한 색은 지난번(${pd0.getMonth()+1}월 ${pd0.getDate()}일)에 한 운동이에요.</div>`:'';
- h+=list.map(x=>{const p=prefs.ex[x.name];const last=p?.last;let sub='';if(p&&Array.isArray(last)&&last.length)sub=(x.kind==='b'?'':last[0].w+'kg·')+last[0].r+'회';else if(p&&last&&last.min)sub=last.min+'분';return `<button class="chip${prev&&exDay(x.name)===prev?' prev':''}" data-ex="${esc(x.name)}">${esc(x.name)}${sub?`<small>${esc(sub)}</small>`:''}</button>`}).join('');
+ let h=prev?`<div class="exprev" style="flex-basis:100%"><i></i>연한 색은 지난번 웨이트(${pd0.getMonth()+1}월 ${pd0.getDate()}일)에 한 운동이에요.</div>`:'';
+ h+=list.map(x=>{const p=prefs.ex[x.name];const last=p?.last;let sub='';if(p&&Array.isArray(last)&&last.length)sub=(x.kind==='b'?'':last[0].w+'kg·')+last[0].r+'회';else if(p&&last&&last.min)sub=last.min+'분';return `<button class="chip${prev&&exDay(x.name)===prev&&isWeightEx(x.name)?' prev':''}" data-ex="${esc(x.name)}">${esc(x.name)}${sub?`<small>${esc(sub)}</small>`:''}</button>`}).join('');
  if(q&&!exList().some(x=>x.name===q))h+=`<button class="chip on" data-ex="${esc(q)}">+ '${esc(q)}' 새 종목</button>`;
  el.innerHTML=h;
 }

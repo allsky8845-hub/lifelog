@@ -37,6 +37,8 @@ DB.prefs={user_id:'u1',data:{ex:{
  '벤치프레스':{kind:'w',n:2,at:Date.now()-3*864e5,d:ago(3),last:S},
  '데드리프트':{kind:'w',n:1,at:Date.now()-6*864e5,d:ago(6),last:S},
  '러닝':{kind:'c',n:1,at:Date.now(),d:dstr(today),last:{min:30,km:5}},
+ '스쿼시':{kind:'w',n:5,at:Date.now()-864e5,d:ago(1),last:S},
+ '실내자전거':{kind:'c',n:2,at:Date.now()-2*864e5,d:ago(2),last:{min:20,km:0}},
  '랫풀다운':{kind:'w',n:1,at:Date.now()-3*864e5,last:S}
 }}};
 (async()=>{
@@ -44,7 +46,7 @@ DB.prefs={user_id:'u1',data:{ex:{
  const b=d.querySelector('[data-act="new"][data-type="fit"]')||d.querySelector('[data-act="new"]');click(b);await sleep(30);
  const chips=[...d.querySelectorAll('#exchips .chip')];
  const prev=chips.filter(c=>c.classList.contains('prev')).map(c=>c.dataset.ex).sort();
- console.log('prev',prev.join(','),'legend',d.querySelector('#exchips .exprev')?.textContent);
+ console.log('prev',prev.join(','),'squash',chips.find(c=>c.dataset.ex==='스쿼시')?.classList.contains('prev'),'legend',d.querySelector('#exchips .exprev')?.textContent);
  const want=['랫풀다운','벤치프레스','스쿼트'].sort().join(',');
  if(prev.join(',')!==want)errs.push('prev chips '+prev.join(','));
  console.log('errs',errs);process.exit(0);
