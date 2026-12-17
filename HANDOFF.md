@@ -42,6 +42,9 @@ tools/make_icons.py          아이콘을 그리는 스크립트(Pillow). 모양
 db/                     DB 변경 SQL (번호 순서대로 실행)
   001_setup.sql         days, prefs 테이블, photos 저장소, RLS
   002_wall_keys.sql     바탕화면 열쇠 테이블과 wall_read / wall_put 함수
+  003_feed_push.sql     달력 구독 열쇠, 휴대폰 알림(푸시) 표들, 1분마다 알람 보내는 pg_cron
+supabase/functions/nanal/index.ts  서버 함수(달력 구독 .ics, 푸시 알람). 파일 하나라 대시보드 편집기에 그대로 붙여 넣어 올려요
+supabase/config.toml    CLI로 올릴 때 nanal 함수의 JWT 확인을 끄는 설정
 tests/                  jsdom 테스트 (test*.js), run.js가 모두 실행
 .github/workflows/test.yml  PR과 main에서 npm test 자동 실행
 package.json            테스트 도구(jsdom)만 있음
@@ -60,6 +63,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - 학교 탭: `renderSchool()`, `renderSchSheet()`
 - 운동 기록 내보내기: `fitText()`(글 만들기), `fitExport()`(설정 화면)
 - 바탕화면 모드: `WALL`, `WKEY`, `renderWall()`
+- 알람: `scheduleAlarms()`·`fireAlarm()`(앱이 열려 있을 때), 휴대폰 알림 `pushOn()`·`pushOff()`(앱을 닫아도), 달력 구독 주소 `feedUrl()`·`feedShow()`, 서버 함수 주소 `FN()`
 - 위치: `locate(manual)` (권한이 이미 허용됐을 때만 자동, 바탕화면에서는 안 함)
 - 되돌리기: `lastDel`, `undo()`
 
@@ -75,14 +79,19 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
   - data 주요 키: `ex`(운동 목록: 종목 이름 → `{kind, n, at, d, last}`, `d`는 마지막으로 한 운동 날짜, `at`은 저장 시각), `foods`, `places`, `memos`, `bw`, `dayc`(날짜별 색), `wall`(바탕화면 꾸미기), `colors`(종류별 색 `{todo, ev, fit, food, spend, sch: '#rrggbb'}`, 없으면 기본색), `tt`(시간표: `{p:[[시작,끝],...], c:{'요일-교시':'과목'}, off}`; 요일 1=월…5=금), `projects`, `monthly`, `schOff`, `classes`, `students`
 - `public.wall_keys` — 바탕화면 주소 열쇠 (user_id, key 32자 이상)
 - 함수 `wall_read(k, m)`, `wall_put(k, dayc, wall)` — security definer. 열쇠가 맞을 때만 그달 기록을 읽거나 색·꾸미기만 바꿔요. anon도 실행 가능.
+- `public.feed_keys` — 달력 구독 주소 열쇠 (user_id, key 32자 이상). 본인 행만.
+- `public.push_subs` — 알림 받을 기기 (endpoint 기본 키, user_id). 본인 행만.
+- `public.push_sent`(같은 알람 한 번만), `public.push_queue`(기기가 가져갈 알림 내용), `public.push_config`(푸시용 열쇠 한 쌍, 함수가 처음 불릴 때 만들어 넣음) — 정책 없음, 서버 함수만 씀.
+- pg_cron 작업 `nanal-alarms` — 1분마다 `nanal?tick=1`을 불러요(pg_net).
 - Storage 버킷 `photos` — 비공개, 10MB, 자기 폴더(user_id/)만.
 
 ## 5. 실행·배포
 
 - 로컬에서 보기: 저장소 폴더에서 `python3 -m http.server 8000` 후 `http://localhost:8000/` (빌드 없음). 실제 Supabase에 붙으니 조심하세요.
-- 테스트: `npm install` (처음 한 번) → `npm test`. 19개가 모두 "통과"여야 해요.
+- 테스트: `npm install` (처음 한 번) → `npm test`. 21개가 모두 "통과"여야 해요.
 - 배포: main에 반영되면 GitHub Pages가 자동으로 배포해요(Actions의 "pages build and deployment", 보통 1분 안팎). 주소: https://allsky8845-hub.github.io/lifelog/
 - 배포 확인: `gh api "repos/allsky8845-hub/lifelog/actions/runs?per_page=1"`에서 최신 커밋이 success인지 봐요. 휴대폰·PC는 새로고침이 필요할 수 있어요(서비스 워커).
+- 서버 함수 `nanal`: Supabase 대시보드 → Edge Functions → Deploy a new function → Via Editor, 이름 `nanal`, `supabase/functions/nanal/index.ts` 내용을 통째로 붙여 넣고 Deploy. 함수 설정에서 "Enforce JWT verification"(Verify JWT)을 꺼요(구글 캘린더와 푸시 서버가 로그인 없이 부르기 때문). CLI가 있으면 `supabase functions deploy nanal`(config.toml이 JWT 확인을 꺼 줘요). Claude의 Supabase 연결에는 함수를 올릴 권한이 없어요.
 - DB 변경: `db/`에 새 SQL을 올린 뒤, 사용자가 Supabase → SQL Editor에서 그 파일을 실행해요. 실행했는지 이 문서에 적어요.
 
 ## 6. 환경변수와 비밀값
@@ -91,9 +100,10 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 
 - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`: 브라우저에 공개되는 값이라 `index.html`의 `DEF_CFG`에 들어 있어요. GitHub Pages는 빌드 없이 파일을 그대로 내보내서 배포 때 환경변수를 넣을 수 없고, 넣더라도 결국 브라우저에 보이는 값이에요. 보안은 키가 아니라 RLS와 로그인으로 지켜요. 앱 설정 화면에서 다른 값으로 바꿀 수 있어요(브라우저 localStorage `lifelog.cfg`).
 - 비밀값(secret/service_role 키, DB 비밀번호): 앱에 넣지 않아요. 지금 저장소와 GitHub 설정에 들어 있는 비밀값은 없어요. 앞으로 서버 쪽 기능이 필요하면 Supabase 대시보드 → Edge Functions → Secrets에 넣고, 여기에는 "어디에 무슨 이름으로 넣었는지"만 적어요.
+- 서버 함수 `nanal`은 Supabase가 자동으로 넣어 주는 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 환경변수만 써요. 따로 넣은 비밀값은 없어요. 푸시용 열쇠 한 쌍은 함수가 스스로 만들어 `push_config` 표에 두고, 공개 쪽만 앱에 줘요.
 - 사용자 비밀번호와 바탕화면 열쇠는 Supabase(Auth, wall_keys)에만 있어요.
 
-브라우저 localStorage 키: `lifelog.cfg`(연결 정보), `lifelog.loc`(위치 사용), `lifelog.pjopen`(사이드바 열림), `lifelog.pjtab`(사이드바 탭), `lifelog.fired`(이미 울린 알람).
+브라우저 localStorage 키: `lifelog.cfg`(연결 정보), `lifelog.loc`(위치 사용), `lifelog.pjopen`(사이드바 열림), `lifelog.pjtab`(사이드바 탭), `lifelog.fired`(이미 울린 알람), `lifelog.push`(이 기기의 푸시 주소, 켜져 있으면 앱 안 알림은 화면 안내만). 서비스 워커 캐시 `nanal-cfg`의 `./nanal-fn`에 서버 함수 주소를 둬요(푸시가 오면 여기로 내용을 가져가요).
 
 ## 7. 진행 상황
 
@@ -113,11 +123,12 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - 앱 이름을 "나날"로, 아이콘을 새싹 그림으로 바꿈 (2026-12-15)
 - 할 일/일정 나누기, 알람(앱 알림 + 휴대폰 달력 파일), 종류별 색 설정, 여러 날 일정을 달력에서 선으로, 홈 화면 바로가기(달력·일정 추가·할 일 추가) (2026-12-17)
 
+- 갤럭시(S22 울트라)용: 설정 → "휴대폰 달력 위젯" 구독 주소(구글 캘린더에 URL로 추가 → 구글/삼성 캘린더 위젯), "휴대폰 알림"(앱을 닫아도 알람이 오는 웹 푸시). 서버 함수 `nanal`과 `db/003_feed_push.sql` (2026-12-17, 코드 반영)
+
 ### 진행 중
-- 없음
+- 사용자 할 일: `db/003_feed_push.sql` 실행, 서버 함수 `nanal` 올리기(JWT 확인 끔), 휴대폰에서 알림 켜기, 구글 캘린더에 구독 주소 넣기. 했는지 확인되면 여기를 고쳐 주세요.
 
 ### 다음 할 일
-- 휴대폰 위젯: 웹앱은 휴대폰 홈 화면 위젯을 만들 수 없어요. 지금은 일정마다 휴대폰 달력에 넣어 그 달력 위젯으로 보는 방식. 자동으로 늘 맞춰지게 하려면 바탕화면 열쇠로 읽는 달력 구독 주소(.ics, Supabase Edge Function)가 필요. 사용자 휴대폰 종류 확인 후 결정.
 - 사용자가 Lively에 새 바탕화면 주소(열쇠 주소)를 넣었는지 확인
 - 사용자 피드백 반영
 
@@ -125,7 +136,8 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 
 - 사이트 데이터를 지우는 브라우저에서는 다시 로그인해야 해요. 앱 전용 비밀번호를 만들어 브라우저에 저장하는 방법을 안내했어요.
 - Lively 안에서는 클릭·한글이 두 번 들어갈 수 있어요. 0.35초 안의 중복 입력은 한 번으로 처리하고, "붙여넣기"와 "크롬에서 적기"를 두었어요.
-- 앱 안 알람은 앱(또는 브라우저 탭)이 열려 있을 때만 울려요. 앱을 닫아도 울리게 하려면 서버 푸시가 필요해서, 지금은 휴대폰 달력에 넣는 방식을 써요.
+- 앱 안 알람은 앱이 열려 있을 때만 울려요. 앱을 닫아도 울리려면 그 기기에서 "휴대폰 알림"을 켜야 해요. 푸시 알람은 pg_cron이 1분마다 확인해서 최대 1분쯤 늦을 수 있어요.
+- 구글 캘린더는 구독한 달력을 몇 시간마다 새로 가져가요. 방금 적은 일정은 위젯에 늦게 보일 수 있어요. 구독 달력의 알람은 구글이 쓰지 않아서, 알람은 나날 푸시로 받아요.
 - 브라우저가 폰 위치를 계속 따라다닐 수는 없어요. 기록할 때 위치를 붙이는 방식이에요.
 - 테스트는 화면이 오류 없이 도는지 확인하는 수준이고, 출력 글을 사람이 읽어 확인하는 부분이 있어요.
 
@@ -145,3 +157,5 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - **할 일과 일정을 나눔**: 사용자가 "할 일", "일정"으로 나눠 달라고 했어요. 일정(t: ev)은 체크 없이 시간·여러 날·알람 중심, 할 일은 체크해서 끝내기. 예전 여러 날 할 일은 그대로 두고(고칠 때 끝나는 날 칸이 보임), 새 여러 날은 일정으로 만들어요. DB 구조는 그대로라 SQL 변경은 없어요.
 - **여러 날 일정은 선**: 날마다 복사본(grp)을 그대로 쓰고, 달력에서 같은 grp를 이어 그려요. 겹치는 일정은 다른 줄에 놓아요(`monthSpans()`).
 - **알람은 앱 알림 + 휴대폰 달력**: 웹앱만으로는 앱을 닫았을 때 정해진 시각에 알림을 보낼 수 없어서(서버 푸시 필요), 확실히 울려야 하는 건 휴대폰 달력에 넣게 했어요.
+- **휴대폰 위젯은 구글 캘린더 구독으로**: 웹앱은 홈 화면 위젯을 만들 수 없어서, 서버 함수가 만드는 달력 주소(.ics)를 구글 캘린더가 구독하게 하고, 갤럭시의 구글·삼성 캘린더 위젯으로 봐요.
+- **푸시는 내용 없이 보내고 기기가 가져가기**: 푸시 내용 암호화(aes128gcm)를 직접 짜지 않으려고, 서버는 빈 푸시만 보내고 서비스 워커가 `nanal` 함수에 POST로 기기 주소를 보내 내용을 받아요. 푸시 열쇠는 함수 안에서 만들어서 사람이나 AI가 비밀 열쇠를 다룰 일이 없어요.

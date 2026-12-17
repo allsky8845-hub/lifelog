@@ -1,0 +1,4 @@
+# Supabase CLI로 올릴 때 쓰는 설정이에요. 대시보드에서 올릴 때는 함수 설정에서 "Enforce JWT verification"을 꺼 주세요.
+# 구글 캘린더와 휴대폰 알림 서버는 로그인 없이 이 함수를 부르기 때문이에요. 데이터는 열쇠(feed 주소)와 기기 주소로만 열려요.
+[functions.nanal]
+verify_jwt = false

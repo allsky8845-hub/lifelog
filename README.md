@@ -43,5 +43,15 @@ Lively는 켤 때마다 로그인이 풀릴 수 있어요. Supabase SQL Editor�
 ## 매달 할 일
 "프로젝트" 사이드바 맨 위 "매달 할 일"에서 "+ 매달 할 일"로 할 일, 매달 며칠(말일도 가능), 며칠 전부터 알릴지를 정해요. 다음 날짜와 D-day가 보이고, 알림 기간에 들어오면 빨갛게 표시되고 오늘 하루 화면에도 떠요. 체크하면 이번 달 것이 끝나고 다음 달 날짜로 넘어가요.
 
+## 휴대폰 위젯과 알림 (갤럭시)
+
+처음 한 번만 준비해요.
+1. Supabase → SQL Editor에 `db/003_feed_push.sql`을 붙여 넣고 Run.
+2. Supabase → Edge Functions → Deploy a new function → Via Editor. 이름은 `nanal`, `supabase/functions/nanal/index.ts` 내용을 통째로 붙여 넣고 Deploy. 함수 설정에서 Verify JWT(Enforce JWT verification)를 꺼 주세요.
+
+그다음:
+- 위젯: 나날 설정 → "휴대폰 달력 위젯" → 구독 주소 복사. PC에서 구글 캘린더 → '다른 캘린더' 옆 + → 'URL로 추가'에 붙여 넣어요. 휴대폰 구글 캘린더 앱 설정에서 '나날' 동기화를 켜고, 구글 캘린더나 삼성 캘린더 위젯을 홈 화면에 놓아요.
+- 알림: 휴대폰 홈 화면의 나날 → 설정 → "이 기기에서 알림 켜기" → 허용. 그러면 앱을 닫아도 알람 시각에 알림이 와요.
+
 ## 고치는 사람에게
 이 저장소가 앱의 유일한 원본이에요. Claude와 ChatGPT Codex가 번갈아 고치므로, 고치기 전에 `HANDOFF.md`와 `AGENTS.md`(또는 `CLAUDE.md`)를 먼저 읽어 주세요. main에 반영되면 GitHub Pages로 바로 배포돼요.
