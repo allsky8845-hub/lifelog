@@ -52,8 +52,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  // delete series
  click($('[data-day="2026-12-27"]'));await sleep(30);click($('#v-day [data-sedit]'));await sleep(20);click($('[data-act="schdel"]'));await sleep(200);
  console.log('after del',Object.values(DB.days).flatMap(r=>r.entries).filter(e=>/수학여행/.test(e.title)).length);
- // todo series + bad time
- click($('[data-act="new"][data-type="todo"]'));await sleep(20);
+ // 여러 날 일정(일정 종류) + 잘못된 시간
+ click($('[data-act="new"][data-type="ev"]'));await sleep(20);
  $('#f-title').value='연수';$('#f-date').value='2026-12-21';$('#f-to').value='2026-12-22';$('#f-time').value='25:99';click($('[data-act="save"]'));await sleep(50);
  console.log('bad time blocked',!!$('#f-title'));
  $('#f-time').value='1900';click($('[data-act="save"]'));await sleep(200);
