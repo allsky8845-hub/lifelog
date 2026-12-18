@@ -60,6 +60,6 @@ DB.prefs={user_id:'u1',data:{bw:70,ex:{'스쿼트':{kind:'w',n:3,at:Date.now()-3
  if(!f||!t){errs.push('no export inputs')}else{f.value=today;t.value=today;click(d.querySelector('[data-act="set-fitx"]'));await sleep(300)}
  const txt=d.querySelector('#fitxbox textarea')?.value||'';
  console.log(txt);
- for(const k of ['운동 기록 '+today,'스쿼트','1세트 40kg × 10회','마침','앞 세트와','간격','최근 몸무게 70kg'])if(!txt.includes(k))errs.push('export missing '+k);
+ for(const k of ['# 나날 기록 '+today,'## '+today,'### 운동','#### 스쿼트','| 세트 | 무게 | 횟수 | 마친 시각 | 앞 세트와 간격 |','| 1 | 40kg | 10 |','최근 몸무게 70kg'])if(!txt.includes(k))errs.push('export missing '+k);
  console.log('errs',errs);process.exit(0);
 })();
