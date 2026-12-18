@@ -61,7 +61,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - 시간표: `TTD`(기본 교시 시간), `ttOf()`, `ttDay()`, `ttGrid()`(월~금 표), `ttHtml()`(하루 화면), `ttSide()`(옆 창), 편집기 `openTT()` / `renderTT()`
 - 프로젝트·매달 할 일: `renderPj()`, `pjClick()`, `moClick()`
 - 학교 탭: `renderSchool()`, `renderSchSheet()`
-- 운동 기록 내보내기: `fitText()`(글 만들기), `fitExport()`(설정 화면)
+- 기록 내보내기(마크다운): `mdText(from,to,o,bw,kinds)`(글 만들기, kinds는 fit·food·spend·td), `fitExport()`(설정 화면), `mdDownload()`(.md 파일), 종류 목록 `XPK`
 - 바탕화면 모드: `WALL`, `WKEY`, `renderWall()`
 - 알람: `scheduleAlarms()`·`fireAlarm()`(앱이 열려 있을 때), 휴대폰 알림 `pushOn()`·`pushOff()`(앱을 닫아도), 달력 구독 주소 `feedUrl()`·`feedShow()`, 서버 함수 주소 `FN()`
 - 위치: `locate(manual)` (권한이 이미 허용됐을 때만 자동, 바탕화면에서는 안 함)
@@ -88,7 +88,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 ## 5. 실행·배포
 
 - 로컬에서 보기: 저장소 폴더에서 `python3 -m http.server 8000` 후 `http://localhost:8000/` (빌드 없음). 실제 Supabase에 붙으니 조심하세요.
-- 테스트: `npm install` (처음 한 번) → `npm test`. 21개가 모두 "통과"여야 해요.
+- 테스트: `npm install` (처음 한 번) → `npm test`. 22개가 모두 "통과"여야 해요.
 - 배포: main에 반영되면 GitHub Pages가 자동으로 배포해요(Actions의 "pages build and deployment", 보통 1분 안팎). 주소: https://allsky8845-hub.github.io/lifelog/
 - 배포 확인: `gh api "repos/allsky8845-hub/lifelog/actions/runs?per_page=1"`에서 최신 커밋이 success인지 봐요. 휴대폰·PC는 새로고침이 필요할 수 있어요(서비스 워커).
 - 서버 함수 `nanal`: Supabase 대시보드 → Edge Functions → Deploy a new function → Via Editor, 이름 `nanal`, `supabase/functions/nanal/index.ts` 내용을 통째로 붙여 넣고 Deploy. 함수 설정에서 "Enforce JWT verification"(Verify JWT)을 꺼요(구글 캘린더와 푸시 서버가 로그인 없이 부르기 때문). CLI가 있으면 `supabase functions deploy nanal`(config.toml이 JWT 확인을 꺼 줘요). Claude의 Supabase 연결에는 함수를 올릴 권한이 없어요.
@@ -103,7 +103,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - 서버 함수 `nanal`은 Supabase가 자동으로 넣어 주는 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 환경변수만 써요. 따로 넣은 비밀값은 없어요. 푸시용 열쇠 한 쌍은 함수가 스스로 만들어 `push_config` 표에 두고, 공개 쪽만 앱에 줘요.
 - 사용자 비밀번호와 바탕화면 열쇠는 Supabase(Auth, wall_keys)에만 있어요.
 
-브라우저 localStorage 키: `lifelog.cfg`(연결 정보), `lifelog.loc`(위치 사용), `lifelog.pjopen`(사이드바 열림), `lifelog.pjtab`(사이드바 탭), `lifelog.fired`(이미 울린 알람), `lifelog.push`(이 기기의 푸시 주소, 켜져 있으면 앱 안 알림은 화면 안내만). 서비스 워커 캐시 `nanal-cfg`의 `./nanal-fn`에 서버 함수 주소를 둬요(푸시가 오면 여기로 내용을 가져가요).
+브라우저 localStorage 키: `lifelog.cfg`(연결 정보), `lifelog.loc`(위치 사용), `lifelog.pjopen`(사이드바 열림), `lifelog.pjtab`(사이드바 탭), `lifelog.fired`(이미 울린 알람), `lifelog.xpk`(내보내기에서 고른 기록 종류), `lifelog.push`(이 기기의 푸시 주소, 켜져 있으면 앱 안 알림은 화면 안내만). 서비스 워커 캐시 `nanal-cfg`의 `./nanal-fn`에 서버 함수 주소를 둬요(푸시가 오면 여기로 내용을 가져가요).
 
 ## 7. 진행 상황
 
@@ -124,6 +124,7 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - 할 일/일정 나누기, 알람(앱 알림 + 휴대폰 달력 파일), 종류별 색 설정, 여러 날 일정을 달력에서 선으로, 홈 화면 바로가기(달력·일정 추가·할 일 추가) (2026-12-17)
 
 - 갤럭시(S22 울트라)용: 설정 → "휴대폰 달력 위젯" 구독 주소(구글 캘린더에 URL로 추가 → 구글/삼성 캘린더 위젯), "휴대폰 알림"(앱을 닫아도 알람이 오는 웹 푸시). 서버 함수 `nanal`과 `db/003_feed_push.sql` (2026-12-17, 코드 반영)
+- 기록 내보내기를 마크다운으로: 기간과 종류(운동·음식·소비·할 일·일정)를 골라 만들고, 복사하거나 .md 파일로 받기. 운동은 날짜별 종목마다 세트 표(무게·횟수·마친 시각·간격) (2026-12-18)
 
 ### 진행 중
 - 사용자 할 일: `db/003_feed_push.sql` 실행, 서버 함수 `nanal` 올리기(JWT 확인 끔), 휴대폰에서 알림 켜기, 구글 캘린더에 구독 주소 넣기. 했는지 확인되면 여기를 고쳐 주세요.
@@ -159,3 +160,4 @@ AGENTS.md, CLAUDE.md    AI 작업 규칙 (같은 내용)
 - **알람은 앱 알림 + 휴대폰 달력**: 웹앱만으로는 앱을 닫았을 때 정해진 시각에 알림을 보낼 수 없어서(서버 푸시 필요), 확실히 울려야 하는 건 휴대폰 달력에 넣게 했어요.
 - **휴대폰 위젯은 구글 캘린더 구독으로**: 웹앱은 홈 화면 위젯을 만들 수 없어서, 서버 함수가 만드는 달력 주소(.ics)를 구글 캘린더가 구독하게 하고, 갤럭시의 구글·삼성 캘린더 위젯으로 봐요.
 - **푸시는 내용 없이 보내고 기기가 가져가기**: 푸시 내용 암호화(aes128gcm)를 직접 짜지 않으려고, 서버는 빈 푸시만 보내고 서비스 워커가 `nanal` 함수에 POST로 기기 주소를 보내 내용을 받아요. 푸시 열쇠는 함수 안에서 만들어서 사람이나 AI가 비밀 열쇠를 다룰 일이 없어요.
+- **내보내기는 마크다운**: 사용자가 ChatGPT에 붙여 넣어 분석하려고 마크다운을 원했어요. 날짜(##) → 종류(###) → 운동 종목(####) 순서로 나누고, 세트는 표로 적어 AI가 숫자를 정확히 읽게 했어요.

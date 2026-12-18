@@ -1420,9 +1420,10 @@ function renderSet(){
   <h2>기록 가져오기</h2><p>예전 하루 기록 페이지에서 내보낸 내용을 붙여 넣거나 파일을 골라 주세요. 같은 기록은 한 번만 들어가요.</p>
   <textarea class="inp" id="imp-text" placeholder="내보낸 내용을 여기에 붙여 넣기" autocomplete="off" spellcheck="false"></textarea>
   <div class="btns"><button class="pri" data-act="set-imp">붙여 넣은 내용 가져오기</button><label class="ghost" style="display:inline-flex;align-items:center;cursor:pointer">파일 고르기<input type="file" id="imp-file" accept=".json,application/json,text/plain" hidden></label></div><p id="imp-status" aria-live="polite"></p>
-  <h2>운동 기록 내보내기</h2><p>고른 기간의 운동을 글로 만들어요. AI에 붙여 넣고 분석을 부탁할 때 써요. 날짜, 종목, 무게, 횟수, 세트 수와 세트를 마친 시각, 세트 사이 간격이 들어가요.</p>
+  <h2>기록 내보내기 (마크다운)</h2><p>고른 기간의 기록을 마크다운 글로 만들어요. ChatGPT 같은 AI에 붙여 넣고 분석을 부탁할 때 써요. 운동은 날짜, 종목, 무게, 횟수, 세트 수, 세트를 마친 시각과 세트 사이 간격이 표로 들어가요.</p>
   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"><div><label class="fl" for="xp-from">시작 날짜</label><input class="inp" type="date" id="xp-from" value="${esc(fitxFrom||ds(new Date(Date.now()-29*864e5)))}"></div><div><label class="fl" for="xp-to">끝 날짜</label><input class="inp" type="date" id="xp-to" value="${esc(fitxTo||ds(new Date()))}"></div></div>
-  <div class="btns"><button class="pri" data-act="set-fitx">글로 만들기</button><button class="ghost" data-act="set-fitcopy"${fitxText?'':' hidden'}>복사하기</button></div><div id="fitxbox">${fitxText?`<textarea class="inp" id="fitx-text" readonly style="min-height:220px;font-size:13px">${esc(fitxText)}</textarea>`:''}</div>
+  <div class="btns" style="flex-wrap:wrap">${XPK.map(([k,n])=>`<label class="switch" style="margin:0 12px 0 0"><input type="checkbox" data-xpk="${k}" ${xpKinds().includes(k)?'checked':''}>${n}</label>`).join('')}</div>
+  <div class="btns"><button class="pri" data-act="set-fitx">마크다운 만들기</button><button class="ghost" data-act="set-fitcopy"${fitxText?'':' hidden'}>복사하기</button><button class="ghost" data-act="set-fitmd"${fitxText?'':' hidden'}>.md 파일로 받기</button></div><div id="fitxbox">${fitxText?`<textarea class="inp" id="fitx-text" readonly style="min-height:220px;font-size:13px">${esc(fitxText)}</textarea>`:''}</div>
   <h2>백업</h2><p>모든 기록을 파일 하나로 받아요. 사진은 Supabase에 그대로 남아 있어요.</p><div class="btns"><button class="ghost" data-act="set-exp">전체 백업 받기</button></div>`;
  }
  $('#v-set').innerHTML=h+'</div>';
@@ -1464,6 +1465,7 @@ async function setAction(a,el){
  if(a==='set-feednew'){if(confirm('새 주소로 바꿀까요? 구글 캘린더에 넣어 둔 예전 주소는 더 이상 열리지 않아요.'))feedShow(true);return}
  if(a==='set-colreset'){mutatePrefs(p=>{delete p.colors;return p});applyColors();renderAll();renderSet();toast('처음 색으로 되돌렸어요.');return}
  if(a==='set-fitcopy'){if(fitxText)copyText(fitxText,'#fitxbox');return}
+ if(a==='set-fitmd'){if(fitxText)mdDownload();return}
 }
 function mergePrefs(p,inc){
  for(const k of ['foods','memos','places'])for(const [n,v] of Object.entries(inc[k]||{})){const o=p[k][n];if(!o||(+(v?.n??v)||0)>(+(o?.n??o)||0))p[k][n]=v}
@@ -1493,53 +1495,90 @@ async function importText(t){
 }
 /* ---------- 운동 기록 글로 내보내기 (AI 분석용) ---------- */
 let fitxText='',fitxFrom='',fitxTo='';
-function fitText(from,to,o,bw){
- const W='일월화수목금토',L=[];
+const XPK=[['fit','운동'],['food','음식'],['spend','소비'],['td','할 일·일정']];
+const xpKinds=()=>{const v=store.get('lifelog.xpk',null);return Array.isArray(v)&&v.length?v:['fit']};
+const mdc=v=>String(v??'').replace(/\s+/g,' ').replace(/\|/g,'\\|').trim();
+function mdText(from,to,o,bw,kinds){
+ const W='일월화수목금토',K=new Set(kinds&&kinds.length?kinds:['fit']);
  const firstT=e=>Math.min(...(e.sets||[]).map(s=>+s.t||Infinity));
  const lastT=e=>Math.max(0,...(e.sets||[]).map(s=>+s.t||0));
+ const byTime=(a,b)=>String(a.time||'').localeCompare(String(b.time||''))||((+a.ts||0)-(+b.ts||0));
  const dates=Object.keys(o).filter(d=>d>=from&&d<=to).sort();
- let nd=0,ne=0;const body=[];
+ let nd=0,ne=0,nf=0,sp=0,nsp=0,ntd=0;const body=[];const seenGrp=new Set();
+ const extra=e=>[e.place?.name?'장소 '+mdc(e.place.name):'',e.note?'메모: '+mdc(e.note):''].filter(Boolean).join(' · ');
  for(const d of dates){
-  const ex=(o[d]?.entries||[]).filter(e=>e.t==='fit'&&e.name);if(!ex.length)continue;
-  ex.sort((a,b)=>{const fa=firstT(a),fb=firstT(b);if(fa!==fb)return fa-fb;return String(a.time||'').localeCompare(String(b.time||''))||((+a.ts||0)-(+b.ts||0))});
-  nd++;body.push('',`[${d} (${W[pd(d).getDay()]})]`);
-  let prevEnd=0;
-  for(const e of ex){ne++;
-   const at=e.time?` (시작 ${e.time})`:'';
-   if(e.kind==='c'){body.push(`- ${e.name}${at}: ${+e.min||0}분${+e.km?` · ${+e.km}km`:''}`)}
-   else{
-    const sets=Array.isArray(e.sets)?e.sets:[],reps=sets.reduce((a,x)=>a+(+x.r||0),0),vol=sets.reduce((a,x)=>a+(+x.w||0)*(+x.r||0),0);
-    const ft=firstT(e);
-    let head=`- ${e.name}${at}: ${sets.length}세트, 총 ${reps}회${e.kind==='b'?'':`, 총 볼륨 ${Math.round(vol*10)/10}kg`}`;
-    if(prevEnd&&isFinite(ft)&&ft>prevEnd)head+=` (앞 종목을 마치고 ${durTxt(ft-prevEnd)} 뒤 시작)`;
-    body.push(head);
-    let pt=0;
-    sets.forEach((x,i)=>{let l=`  ${i+1}세트 ${e.kind==='b'?'맨몸':(+x.w||0)+'kg'} × ${+x.r||0}회`;if(x.t){l+=` · ${clockS(x.t)} 마침`;if(pt)l+=` · 앞 세트와 ${durTxt(x.t-pt)} 간격`;pt=+x.t}body.push(l)});
-    const lt=lastT(e);if(lt)prevEnd=lt;
+  const es=o[d]?.entries||[],sec=[];
+  if(K.has('fit')){
+   const ex=es.filter(e=>e.t==='fit'&&e.name);
+   if(ex.length){
+    ex.sort((a,b)=>{const fa=firstT(a),fb=firstT(b);if(fa!==fb)return fa-fb;return byTime(a,b)});
+    nd++;sec.push('','### 운동');let prevEnd=0;
+    for(const e of ex){ne++;
+     const at=e.time?` · 시작 ${e.time}`:'';
+     if(e.kind==='c'){sec.push('',`#### ${mdc(e.name)}`,`- 유산소${at}: ${+e.min||0}분${+e.km?`, ${+e.km}km`:''}`)}
+     else{
+      const sets=Array.isArray(e.sets)?e.sets:[],reps=sets.reduce((a,x)=>a+(+x.r||0),0),vol=sets.reduce((a,x)=>a+(+x.w||0)*(+x.r||0),0),ft=firstT(e);
+      sec.push('',`#### ${mdc(e.name)}`,`- ${sets.length}세트, 총 ${reps}회${e.kind==='b'?' (맨몸)':`, 총 볼륨 ${Math.round(vol*10)/10}kg`}${at}`);
+      if(prevEnd&&isFinite(ft)&&ft>prevEnd)sec.push(`- 앞 종목을 마치고 ${durTxt(ft-prevEnd)} 뒤 시작`);
+      if(sets.length){sec.push('','| 세트 | 무게 | 횟수 | 마친 시각 | 앞 세트와 간격 |','|---:|---:|---:|:---:|:---:|');
+       let pt=0;sets.forEach((x,i)=>{let gap='-';if(x.t&&pt)gap=durTxt(x.t-pt);if(x.t)pt=+x.t;sec.push(`| ${i+1} | ${e.kind==='b'?'맨몸':(+x.w||0)+'kg'} | ${+x.r||0} | ${x.t?clockS(x.t):'-'} | ${gap} |`)})}
+      const lt=lastT(e);if(lt)prevEnd=lt;
+     }
+     const x=extra(e);if(x)sec.push(`- ${x}`);
+    }
    }
-   if(e.note)body.push(`  메모: ${String(e.note).replace(/\s+/g,' ')}`);
   }
+  if(K.has('food')){
+   const fs=es.filter(e=>e.t==='food').sort(byTime);
+   if(fs.length){sec.push('','### 음식');for(const e of fs){nf++;const x=extra(e);sec.push(`- ${e.time?e.time+' ':''}**${mdc(e.meal||'식사')}**: ${mdc((e.items||[]).join(', ')||'메뉴 없음')}${x?' · '+x:''}`)}}
+  }
+  if(K.has('spend')){
+   const ss=es.filter(e=>e.t==='spend').sort(byTime);
+   if(ss.length){const tot=ss.reduce((a,e)=>a+(+e.amt||0),0);sp+=tot;nsp+=ss.length;sec.push('','### 소비','','| 시각 | 분류 | 내용 | 금액 |','|:---:|---|---|---:|');
+    for(const e of ss)sec.push(`| ${e.time||'-'} | ${mdc(e.cat||'-')} | ${mdc(e.memo||'-')} | ${won(e.amt)} |`);sec.push(`| | | **합계** | **${won(tot)}** |`)}
+  }
+  if(K.has('td')){
+   const ts=es.filter(e=>e.t==='todo'||e.t==='ev'||(e.t==='sch'&&e.k==='plan')).filter(e=>{if(e.grp&&e.from&&e.to&&e.to>e.from){if(seenGrp.has(e.grp))return false;seenGrp.add(e.grp)}return true}).sort(byTime);
+   if(ts.length){sec.push('','### 할 일·일정');for(const e of ts){ntd++;
+    const span=e.grp&&e.from&&e.to&&e.to>e.from?` (${e.from} ~ ${e.to})`:'';const tm=e.time?e.time+' ':'';
+    if(e.t==='ev')sec.push(`- 일정: ${tm}${mdc(e.title||'일정')}${span}`);
+    else sec.push(`- [${e.done?'x':' '}] ${e.t==='sch'?'학교 일정: ':'할 일: '}${tm}${mdc(e.title||'할 일')}${span}`)}}
+  }
+  if(sec.length)body.push('',`## ${d} (${W[pd(d).getDay()]})`,...sec);
  }
- L.push(`운동 기록 ${from} ~ ${to}`);
- L.push(nd?`운동한 날 ${nd}일, 기록한 종목 ${ne}개`:'이 기간에는 운동 기록이 없어요.');
- if(bw>0)L.push(`최근 몸무게 ${bw}kg`);
- if(nd)L.push('세트 줄은 "무게 × 횟수 · 세트를 마친 시각 · 앞 세트와 간격" 순서예요. 간격은 앞 세트를 마친 시각부터 이 세트를 마친 시각까지라서 쉬는 시간과 세트를 하는 시간이 함께 들어가요. 시각이 없는 세트는 마친 시각을 기록하지 않은 세트예요.');
- return L.concat(body).join('\n');
+ const names=XPK.filter(([k])=>K.has(k)).map(([,n])=>n);
+ const L=['# 나날 기록 '+from+' ~ '+to,'',`- 기간: ${from} ~ ${to}`,`- 담은 기록: ${names.join(', ')}`];
+ if(K.has('fit'))L.push(nd?`- 운동한 날 ${nd}일, 기록한 종목 ${ne}개`:'- 이 기간에는 운동 기록이 없어요.');
+ if(K.has('fit')&&bw>0)L.push(`- 최근 몸무게 ${bw}kg`);
+ if(K.has('food'))L.push(`- 음식 기록 ${nf}개`);
+ if(K.has('spend'))L.push(`- 소비 ${nsp}건, 합계 ${won(sp)}`);
+ if(K.has('td'))L.push(`- 할 일·일정 ${ntd}개`);
+ if(!body.length)L.push('','이 기간에는 고른 기록이 없어요.');
+ if(K.has('fit')&&nd)L.push('','> 운동 표의 "마친 시각"은 세트를 마친 시각이에요. "앞 세트와 간격"은 앞 세트를 마친 시각부터 이 세트를 마친 시각까지라서 쉬는 시간과 세트를 하는 시간이 함께 들어가요. "-"는 기록하지 않은 칸이에요.');
+ return L.concat(body).join('\n')+'\n';
 }
 async function fitExport(){
  const f=$('#xp-from')?.value,t=$('#xp-to')?.value;
  if(!/^\d{4}-\d\d-\d\d$/.test(f||'')||!/^\d{4}-\d\d-\d\d$/.test(t||'')){toast('시작 날짜와 끝 날짜를 골라 주세요.');return}
  const [from,to]=f<=t?[f,t]:[t,f];
  if(!sb||!uid){toast('로그인해야 내보낼 수 있어요.');return}
- toast('운동 기록을 모으는 중이에요…');
+ const ks=[...document.querySelectorAll('[data-xpk]')].filter(x=>x.checked).map(x=>x.dataset.xpk);
+ if(!ks.length){toast('내보낼 기록 종류를 하나 이상 골라 주세요.');return}
+ store.set('lifelog.xpk',ks);
+ toast('기록을 모으는 중이에요…');
  try{
   const o=await fetchAll();for(const k of Object.keys(days))o[k]=days[k];
-  fitxFrom=from;fitxTo=to;fitxText=fitText(from,to,o,+prefs.bw||0);
+  fitxFrom=from;fitxTo=to;fitxText=mdText(from,to,o,+prefs.bw||0,ks);
   const box=$('#fitxbox');if(box)box.innerHTML=`<textarea class="inp" id="fitx-text" readonly style="min-height:220px;font-size:13px"></textarea>`;
   const ta=$('#fitx-text');if(ta)ta.value=fitxText;
-  const cb=$('[data-act="set-fitcopy"]');if(cb)cb.hidden=false;
+  for(const b of document.querySelectorAll('[data-act="set-fitcopy"],[data-act="set-fitmd"]'))b.hidden=false;
   copyText(fitxText,'#fitxbox');
- }catch(e){toast('운동 기록을 불러오지 못했어요.')}
+ }catch(e){toast('기록을 불러오지 못했어요.')}
+}
+function mdDownload(){
+ const url=URL.createObjectURL(new Blob([fitxText],{type:'text/markdown;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='나날-기록-'+fitxFrom+'~'+fitxTo+'.md';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ toast('.md 파일을 받았어요.');
 }
 async function exportAll(){
  if(!uid)return;toast('백업 파일을 만드는 중이에요…');
